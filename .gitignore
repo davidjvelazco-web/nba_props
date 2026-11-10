@@ -1,0 +1,13 @@
+# secrets and personal data
+.streamlit/secrets.toml
+props.db
+lines_log.txt
+
+# generated
+__pycache__/
+*.pyc
+backtest_cache/
+.impeccable/hook.cache.json
+
+# personal Claude Code settings
+.claude/settings.local.json

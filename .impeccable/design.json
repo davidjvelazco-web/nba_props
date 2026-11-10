@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T22:17:00+00:00",
+  "title": "Design System: NBA Prop Calculator",
+  "extensions": {
+    "colorMeta": {
+      "flag-red": {
+        "role": "primary",
+        "displayName": "Flag Red",
+        "canonical": "oklch(54.9% 0.190 31)",
+        "tonalRamp": [
+          "oklch(15% 0.052 31)",
+          "oklch(26% 0.091 31)",
+          "oklch(38% 0.131 31)",
+          "oklch(49% 0.170 31)",
+          "oklch(61% 0.170 31)",
+          "oklch(72% 0.131 31)",
+          "oklch(84% 0.091 31)",
+          "oklch(95% 0.052 31)"
+        ]
+      },
+      "lamp-amber": {
+        "role": "secondary",
+        "displayName": "Lamp Amber",
+        "canonical": "oklch(75.5% 0.152 79)",
+        "tonalRamp": [
+          "oklch(15% 0.041 79)",
+          "oklch(26% 0.073 79)",
+          "oklch(38% 0.105 79)",
+          "oklch(49% 0.136 79)",
+          "oklch(61% 0.136 79)",
+          "oklch(72% 0.105 79)",
+          "oklch(84% 0.073 79)",
+          "oklch(95% 0.041 79)"
+        ]
+      },
+      "win-green": {
+        "role": "tertiary",
+        "displayName": "Win Green",
+        "canonical": "oklch(67.3% 0.133 157)",
+        "tonalRamp": [
+          "oklch(15% 0.036 157)",
+          "oklch(26% 0.064 157)",
+          "oklch(38% 0.092 157)",
+          "oklch(49% 0.119 157)",
+          "oklch(61% 0.119 157)",
+          "oklch(72% 0.092 157)",
+          "oklch(84% 0.064 157)",
+          "oklch(95% 0.036 157)"
+        ]
+      },
+      "loss-red": {
+        "role": "tertiary",
+        "displayName": "Loss Red",
+        "canonical": "oklch(63.5% 0.179 32)",
+        "tonalRamp": [
+          "oklch(15% 0.049 32)",
+          "oklch(26% 0.086 32)",
+          "oklch(38% 0.123 32)",
+          "oklch(49% 0.160 32)",
+          "oklch(61% 0.160 32)",
+          "oklch(72% 0.123 32)",
+          "oklch(84% 0.086 32)",
+          "oklch(95% 0.049 32)"
+        ]
+      },
+      "board-black": {
+        "role": "neutral",
+        "displayName": "Board Black",
+        "canonical": "oklch(20.8% 0.007 258)",
+        "tonalRamp": [
+          "oklch(15% 0.002 258)",
+          "oklch(26% 0.003 258)",
+          "oklch(38% 0.005 258)",
+          "oklch(49% 0.006 258)",
+          "oklch(61% 0.006 258)",
+          "oklch(72% 0.005 258)",
+          "oklch(84% 0.003 258)",
+          "oklch(95% 0.002 258)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "oklch(25.5% 0.009 256)",
+        "tonalRamp": [
+          "oklch(15% 0.002 256)",
+          "oklch(26% 0.004 256)",
+          "oklch(38% 0.006 256)",
+          "oklch(49% 0.008 256)",
+          "oklch(61% 0.008 256)",
+          "oklch(72% 0.006 256)",
+          "oklch(84% 0.004 256)",
+          "oklch(95% 0.002 256)"
+        ]
+      },
+      "flap-black": {
+        "role": "neutral",
+        "displayName": "Flap Black",
+        "canonical": "oklch(16.4% 0.005 264)",
+        "tonalRamp": [
+          "oklch(15% 0.001 264)",
+          "oklch(26% 0.002 264)",
+          "oklch(38% 0.003 264)",
+          "oklch(49% 0.004 264)",
+          "oklch(61% 0.004 264)",
+          "oklch(72% 0.003 264)",
+          "oklch(84% 0.002 264)",
+          "oklch(95% 0.001 264)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "oklch(33.5% 0.010 254)",
+        "tonalRamp": [
+          "oklch(15% 0.003 254)",
+          "oklch(26% 0.005 254)",
+          "oklch(38% 0.007 254)",
+          "oklch(49% 0.009 254)",
+          "oklch(61% 0.009 254)",
+          "oklch(72% 0.007 254)",
+          "oklch(84% 0.005 254)",
+          "oklch(95% 0.003 254)"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "oklch(36.6% 0.012 258)",
+        "tonalRamp": [
+          "oklch(15% 0.003 258)",
+          "oklch(26% 0.006 258)",
+          "oklch(38% 0.008 258)",
+          "oklch(49% 0.010 258)",
+          "oklch(61% 0.010 258)",
+          "oklch(72% 0.008 258)",
+          "oklch(84% 0.006 258)",
+          "oklch(95% 0.003 258)"
+        ]
+      },
+      "chalk": {
+        "role": "neutral",
+        "displayName": "Chalk",
+        "canonical": "oklch(96.6% 0.005 106)",
+        "tonalRamp": [
+          "oklch(15% 0.001 106)",
+          "oklch(26% 0.003 106)",
+          "oklch(38% 0.004 106)",
+          "oklch(49% 0.005 106)",
+          "oklch(61% 0.005 106)",
+          "oklch(72% 0.004 106)",
+          "oklch(84% 0.003 106)",
+          "oklch(95% 0.001 106)"
+        ]
+      },
+      "halftone-grey": {
+        "role": "neutral",
+        "displayName": "Halftone Grey",
+        "canonical": "oklch(84.4% 0.008 261)",
+        "tonalRamp": [
+          "oklch(15% 0.002 261)",
+          "oklch(26% 0.004 261)",
+          "oklch(38% 0.005 261)",
+          "oklch(49% 0.007 261)",
+          "oklch(61% 0.007 261)",
+          "oklch(72% 0.005 261)",
+          "oklch(84% 0.004 261)",
+          "oklch(95% 0.002 261)"
+        ]
+      },
+      "mute": {
+        "role": "neutral",
+        "displayName": "Mute",
+        "canonical": "oklch(72.7% 0.010 258)",
+        "tonalRamp": [
+          "oklch(15% 0.003 258)",
+          "oklch(26% 0.005 258)",
+          "oklch(38% 0.007 258)",
+          "oklch(49% 0.009 258)",
+          "oklch(61% 0.009 258)",
+          "oklch(72% 0.007 258)",
+          "oklch(84% 0.005 258)",
+          "oklch(95% 0.003 258)"
+        ]
+      },
+      "flag-white": {
+        "role": "neutral",
+        "displayName": "Flag White",
+        "canonical": "oklch(100.0% 0.000 90)",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Player or page name; one per page, uppercase."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Empty and blocked states."
+      },
+      "figure-flap": {
+        "displayName": "Flap Figure",
+        "purpose": "Projection-vs-line and record figures inside flap cells."
+      },
+      "figure-agate": {
+        "displayName": "Agate Figure",
+        "purpose": "Odds-row values."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads in the main column, uppercase."
+      },
+      "board": {
+        "displayName": "Board",
+        "purpose": "Ruled table cells, uppercase."
+      },
+      "deck": {
+        "displayName": "Deck",
+        "purpose": "One-line deck under the display name."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Status-flag text, board notes, odds sub-lines."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Widget labels, tabs, buttons, figure and odds labels, board headers; uppercase, tracked."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Line strip axis and key."
+      }
+    },
+    "shadows": [
+      {
+        "name": "lamp-halo",
+        "value": "0 0 0 3px rgba(227,162,26,.25)",
+        "purpose": "Ring around the live lamp only; the system is otherwise flat."
+      }
+    ],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "760px"
+      }
+    ],
+    "rules": [
+      {
+        "name": "page-head",
+        "value": "5px solid #f4f4f0"
+      },
+      {
+        "name": "band",
+        "value": "3px solid #f4f4f0"
+      },
+      {
+        "name": "hairline",
+        "value": "1px solid #33373c"
+      },
+      {
+        "name": "line-rule",
+        "value": "4px #f4f4f0"
+      },
+      {
+        "name": "flap-seam",
+        "value": "2px #000 at 50% (small cells: 1px, opacity .55)"
+      }
+    ],
+    "platform": {
+      "framework": "Streamlit",
+      "themeConfig": ".streamlit/config.toml",
+      "injectedCss": "ui.CSS, injected once with st.html()",
+      "customBlocks": "ui.py functions return HTML strings for st.html(), scoped under .np and driven by :root custom properties",
+      "fonts": [
+        "static/fonts/SofiaSans.woff2",
+        "static/fonts/SofiaSansCondensed.woff2"
+      ],
+      "notes": "Widgets are Streamlit's; restyle them only through theme keys and data-testid selectors."
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Streamlit primary / form-submit button: Save prop, Check results.",
+      "html": "<button class=\"ds-btn-primary\">Save prop</button>",
+      "css": ".ds-btn-primary{background:#c8321e;color:#fff;border:1px solid #c8321e;border-radius:3px;padding:.55rem 1.5rem;min-width:16rem;font:800 .9rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.08em;cursor:pointer;transition:background .15s}.ds-btn-primary:hover{background:#b02b19}.ds-btn-primary:focus-visible{outline:2px solid #e3a21a;outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Streamlit default bordered button (Delete).",
+      "html": "<button class=\"ds-btn-secondary\">Delete</button>",
+      "css": ".ds-btn-secondary{background:#16181b;color:#f4f4f0;border:1px solid #33373c;border-radius:3px;padding:.55rem 1.2rem;font:800 .9rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.08em;cursor:pointer}.ds-btn-secondary:hover{border-color:#c8321e;color:#c8321e}.ds-btn-secondary:focus-visible{outline:2px solid #e3a21a;outline-offset:2px}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Streamlit input in the left rail with a condensed label.",
+      "html": "<label class=\"ds-field\"><span>Line</span><input value=\"20.50\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:.4rem;background:#202327;padding:1rem;width:14rem}.ds-field span{font:800 .82rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#a3a7ad}.ds-field input{background:#16181b;color:#f4f4f0;border:1px solid #33373c;border-radius:3px;padding:.5rem .7rem;font:500 .95rem 'Sofia Sans',sans-serif;caret-color:#e3a21a}.ds-field input:hover{border-color:#a3a7ad}.ds-field input:focus-visible{outline:2px solid #e3a21a;outline-offset:2px;border-color:#c8321e}"
+    },
+    {
+      "name": "Flag Bar",
+      "kind": "nav",
+      "refersTo": "flag-bar",
+      "description": "Streamlit header recoloured as the red masthead with page links and the matchup line.",
+      "html": "<nav class=\"ds-flagbar\"><strong>NBA Prop Calculator</strong><a href=\"#\" aria-current=\"page\">Prop</a><a href=\"#\">Saved props</a><em>Mon Nov 9 · WAS vs BOS</em></nav>",
+      "css": ".ds-flagbar{display:flex;align-items:center;gap:1.4rem;height:3.5rem;padding:0 1.5rem;background:#c8321e;color:#fff;font-family:'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase}.ds-flagbar strong{font-weight:900;font-size:1.45rem;letter-spacing:.01em}.ds-flagbar a{color:#fff;text-decoration:none;font-weight:800;font-size:.85rem;letter-spacing:.06em;border-bottom:3px solid transparent;padding:.3rem 0}.ds-flagbar a[aria-current]{border-bottom-color:#fff}.ds-flagbar a:hover{border-bottom-color:rgba(255,255,255,.5)}.ds-flagbar a:focus-visible{outline:2px solid #e3a21a;outline-offset:2px}.ds-flagbar em{margin-left:auto;font-style:normal;font-weight:800;letter-spacing:.08em}"
+    },
+    {
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "Streamlit tabs: condensed caps, amber selected tab with a 3px underline.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\">How it got there</button><button role=\"tab\">Matchup</button><button role=\"tab\">Injuries</button><button role=\"tab\">History</button></div>",
+      "css": ".ds-tabs{display:flex;gap:1.8rem;border-bottom:1px solid #33373c;background:#16181b;padding:0 1rem}.ds-tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:.6rem 0;font:800 1.02rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#a3a7ad;cursor:pointer}.ds-tabs button:hover{color:#f4f4f0}.ds-tabs button[aria-selected=true]{color:#e3a21a;border-bottom-color:#e3a21a}.ds-tabs button:focus-visible{outline:2px solid #e3a21a;outline-offset:2px}"
+    },
+    {
+      "name": "Flap Figures",
+      "kind": "custom",
+      "refersTo": "flap-cell",
+      "description": "Signature: projection (amber) vs line (chalk) as split-flap cells.",
+      "html": "<div class=\"ds-figs\"><div><div class=\"ds-flap amber\"><i>1</i><i>7</i><i class=\"d\">.</i><i>9</i></div><small>Projection</small></div><span class=\"ds-vs\">vs</span><div><div class=\"ds-flap\"><i>2</i><i>0</i><i class=\"d\">.</i><i>5</i></div><small>Line</small></div></div>",
+      "css": ".ds-figs{display:flex;gap:1.4rem;align-items:flex-end;background:#16181b;padding:1rem;font-variant-numeric:tabular-nums}.ds-figs small{display:block;text-align:right;margin-top:.5rem;font:800 .82rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a3a7ad}.ds-vs{font:800 1.5rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;color:#a3a7ad;padding-bottom:2.3rem}.ds-flap{display:flex;gap:4px}.ds-flap i{width:3.4rem;height:5rem;background:#0d0e10;border:1px solid #33373c;border-radius:3px;font:800 3.9rem/4.9rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;font-style:normal;text-align:center;position:relative;color:#f4f4f0}.ds-flap i::after{content:'';position:absolute;left:0;right:0;top:50%;height:2px;background:#000}.ds-flap i.d{width:1.4rem}.ds-flap i.d::after{display:none}.ds-flap.amber i{color:#e3a21a}"
+    },
+    {
+      "name": "Line Strip",
+      "kind": "custom",
+      "refersTo": "line-strip",
+      "description": "Signature: halftone outcome histogram with the line rule and the projection diamond.",
+      "html": "<div class=\"ds-strip\"><div class=\"ds-bars\"><i style=\"height:10%\"></i><i style=\"height:30%\"></i><i style=\"height:62%\"></i><i style=\"height:90%\"></i><i style=\"height:100%\"></i><i style=\"height:84%\"></i><i class=\"o\" style=\"height:64%\"></i><i class=\"o\" style=\"height:42%\"></i><i class=\"o\" style=\"height:24%\"></i><i class=\"o\" style=\"height:10%\"></i></div><div class=\"ds-rule\" style=\"left:60%\"><em>LINE 20.5</em></div><div class=\"ds-mark\" style=\"left:45%\"></div></div>",
+      "css": ".ds-strip{position:relative;height:9.5rem;width:28rem;background:#16181b;border-top:3px solid #f4f4f0;border-bottom:1px solid #33373c}.ds-bars{position:absolute;left:0;right:0;bottom:1.9rem;height:6.2rem;display:flex;align-items:flex-end;gap:2px}.ds-bars i{flex:1;background:radial-gradient(#c9ccd1 1.1px,transparent 1.35px) 0 0/5px 5px}.ds-bars i.o{background:radial-gradient(#e3a21a 1.25px,transparent 1.5px) 0 0/5px 5px}.ds-rule{position:absolute;bottom:1.4rem;top:.5rem;width:4px;margin-left:-2px;background:#f4f4f0}.ds-rule em{position:absolute;top:0;left:10px;font:900 1.35rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;font-style:normal;white-space:nowrap;color:#f4f4f0}.ds-mark{position:absolute;bottom:1.15rem;width:18px;height:18px;margin-left:-9px;background:#c8321e;border:3px solid #16181b;transform:rotate(45deg)}"
+    },
+    {
+      "name": "Odds Row",
+      "kind": "card",
+      "refersTo": "odds-cell",
+      "description": "Agate row of verdict figures under a heavy chalk rule.",
+      "html": "<div class=\"ds-odds\"><div><small>Over 20.5</small><b>32.7%</b><span>fair +206 · book -110</span></div><div><small>Under 20.5</small><b>67.3%</b><span>fair -206 · book -110</span></div><div class=\"win\"><small>Edge · Under</small><b>+14.9%</b><span>EV +28.48 per $100</span></div><div><small>Minutes</small><b>31.7</b><span>recent average 32.2</span></div></div>",
+      "css": ".ds-odds{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:3px solid #f4f4f0;background:#16181b;color:#f4f4f0;font-variant-numeric:tabular-nums}.ds-odds div{padding:.7rem 1rem .8rem 0;border-right:1px solid #33373c;margin-right:1rem}.ds-odds div:last-child{border:0;margin:0}.ds-odds small{font:800 .82rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#a3a7ad}.ds-odds b{display:block;font:900 2.6rem/1.05 'Sofia Sans Condensed','Sofia Sans',sans-serif;margin-top:.2rem}.ds-odds span{display:block;font:500 .85rem/1.35 'Sofia Sans',sans-serif;color:#a3a7ad;margin-top:.2rem}.ds-odds .win b{color:#3fae74}"
+    },
+    {
+      "name": "Status Flag",
+      "kind": "chip",
+      "refersTo": "status-flag",
+      "description": "Panel strip with a coloured tab word: Out, warn, win, info.",
+      "html": "<div class=\"ds-flag out\" role=\"status\"><b>Out</b><p>Left ankle sprain. No projection: the prop should be voided.</p></div><div class=\"ds-flag warn\" role=\"status\"><b>Returning</b><p>Back from a 4-game absence.</p></div><div class=\"ds-flag win\" role=\"status\"><b>Saved</b><p>Trae Young Under 20.5 PTS</p></div>",
+      "css": ".ds-flag{display:grid;grid-template-columns:auto 1fr;gap:1rem;align-items:center;border:1px solid #33373c;border-left-width:0;background:#202327;color:#f4f4f0;margin:.3rem 0}.ds-flag b{font:900 1rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase;padding:.75rem 1rem;color:#fff;align-self:stretch;display:flex;align-items:center}.ds-flag p{margin:0;padding:.6rem 1rem .6rem 0;font:500 .95rem/1.4 'Sofia Sans',sans-serif}.ds-flag.out b{background:#c8321e}.ds-flag.warn b{background:#e3a21a;color:#0d0e10}.ds-flag.win b{background:#3fae74;color:#0d0e10}.ds-flag.info b{background:#3b3f45}"
+    },
+    {
+      "name": "Board",
+      "kind": "custom",
+      "refersTo": "board-cell",
+      "description": "Section head over a ruled condensed table with result-state colours.",
+      "html": "<div class=\"ds-board\"><div class=\"ds-sec\"><h3>All props</h3><span>Newest game first</span></div><table><thead><tr><th>Player</th><th>Pick</th><th class=\"r\">Model</th><th class=\"r\">Result</th></tr></thead><tbody><tr><td>Trae Young <em>LIVE</em></td><td>Under 20.5 PTS</td><td class=\"r\">67%</td><td class=\"r pending\">Pending</td></tr><tr><td>Jayson Tatum</td><td>Under 35.5 PRA</td><td class=\"r\">57%</td><td class=\"r hit\">Hit</td></tr><tr><td>Jayson Tatum</td><td>Over 25.5 PTS</td><td class=\"r\">52%</td><td class=\"r miss\">Miss</td></tr></tbody></table></div>",
+      "css": ".ds-board{background:#16181b;color:#f4f4f0;font-variant-numeric:tabular-nums}.ds-sec{display:flex;justify-content:space-between;align-items:baseline;border-top:3px solid #f4f4f0;border-bottom:1px solid #33373c;padding:.45rem 0;margin-bottom:.2rem}.ds-sec h3{font:900 1.35rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.02em;margin:0}.ds-sec span{font:600 .85rem 'Sofia Sans',sans-serif;color:#a3a7ad}.ds-board table{width:100%;border-collapse:collapse;font:700 1.08rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;text-transform:uppercase;letter-spacing:.03em}.ds-board th{font:800 .78rem 'Sofia Sans Condensed','Sofia Sans',sans-serif;letter-spacing:.12em;color:#a3a7ad;text-align:left;padding:.5rem .6rem;border-bottom:1px solid #33373c}.ds-board td{padding:.55rem .6rem;border-bottom:1px solid #33373c;white-space:nowrap}.ds-board .r{text-align:right}.ds-board em{font-style:normal;font-size:.75rem;letter-spacing:.1em;color:#e3a21a;margin-left:.4rem}.ds-board .hit{color:#3fae74}.ds-board .miss{color:#e2563f}.ds-board .pending{color:#e3a21a}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Night Edition",
+    "overview": "The late sports edition, read off a board. The page is set like a newspaper's final-edition sports front laid over a split-flap departures board: a red flag bar for a masthead, a condensed headline for the player, and the projection set against the line as flap-cell figures. Everything below that headline is agate: ruled boards of small, dense, tabular figures, opened by a heavy chalk rule over a hairline. Density is high and calm; the eye moves down the page in bands, never across a grid of tiles.\n\nThe world is matte and flat. Depth comes from the stack of rules, the darker flap cells, and a single halftone histogram (the Line strip), never from shadows or floating panels. Colour is scarce and semantic: amber is the model's number and anything live, flag red is the masthead, the primary action and Out, green appears only when something is won.\n\nThis is a Streamlit app, and the system is written for that. Widgets (inputs, selects, toggles, radios, buttons, tabs, expanders, dataframes) belong to Streamlit; they are styled by `.streamlit/config.toml` theme values and by one injected stylesheet (`ui.CSS`) that targets Streamlit's `data-testid` hooks. Everything Streamlit cannot draw (headline, flap figures, Line strip, odds row, section heads, status flags, boards, live state, empty state) is an HTML block from `ui.py`, rendered with `st.html()`, scoped under the `.np` class and driven by the `:root` custom properties. New surfaces extend one of those two layers; they do not add a third.\n\nThe world explicitly refuses the category default of a dark SaaS dashboard: rounded KPI cards, neon green and red, and the same panel repeated down the page.",
+    "keyCharacteristics": [
+      "Matte board-black ground, chalk type, colour only where it carries meaning.",
+      "Sofia Sans Condensed (self-hosted, 100–900) for headlines, figures, labels and boards; Sofia Sans for sentences.",
+      "Thick-over-thin rules open every band; hairlines separate rows.",
+      "Split-flap figure cells with a seam for the headline numbers.",
+      "Halftone dot histogram for the distribution of outcomes.",
+      "Tabular numerals everywhere a number can line up with another.",
+      "Square, 3px-at-most corners on everything except the live lamp."
+    ],
+    "rules": [
+      {
+        "name": "The Lamp Rule",
+        "body": "Amber marks the model's number and whatever is live or focused. It is never decoration, never a heading colour, never a border on a container.",
+        "section": "colors"
+      },
+      {
+        "name": "The Earned Green Rule",
+        "body": "Green appears only on a positive edge, a hit, positive profit or a successful save. A neutral or informational state is never green.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Reds Rule",
+        "body": "Flag Red is identity and action; Loss Red is a bad outcome. Do not swap them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Widths Rule",
+        "body": "Condensed for anything counted, named or labelled; normal width for anything read as a sentence. A sentence is never set in condensed capitals.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every `.np` block sets `font-variant-numeric: tabular-nums`; figures in a column must align.",
+        "section": "typography"
+      },
+      {
+        "name": "The Bands Not Tiles Rule",
+        "body": "Content stacks in full-width ruled bands. Figures sit side by side only inside a band (head figures, odds row); never as a grid of separate cards.",
+        "section": "layout"
+      },
+      {
+        "name": "The Matte Board Rule",
+        "body": "Nothing floats. If a block needs separating, give it a rule or a darker tone, not a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Thick-Over-Thin Rule",
+        "body": "Every band opens with a heavy chalk rule and closes or divides with a 1px hairline. Weight says \"new section\"; hairline says \"next row\".",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** open every new band with a 3px chalk rule and separate its rows with 1px Rule hairlines (5px for a page head or empty state).",
+      "**Do** set every headline figure as flap cells, projection amber and line chalk.",
+      "**Do** keep amber for the model's number, live state, active tab and focus; green only for a positive edge, a hit or a save.",
+      "**Do** put new tabular data in a ruled board via `ui.board` / `ui.board_df`, so it inherits the phone stacking.",
+      "**Do** style Streamlit widgets through `.streamlit/config.toml` first and the injected stylesheet second; build anything Streamlit cannot draw as an `st.html()` block under `.np` using the `:root` custom properties.",
+      "**Do** keep corners at 3px or square, and show a 2px amber focus ring on everything focusable."
+    ],
+    "donts": [
+      "**Don't** use rounded KPI cards, neon green and red, or the same panel repeated down the page.",
+      "**Don't** add drop shadows or floating panels; the lamp halo is the only glow.",
+      "**Don't** set sentences in condensed capitals, or figures in the normal-width face.",
+      "**Don't** use Flag Red for a bad outcome or Loss Red for identity and action.",
+      "**Don't** hard-code new colours in blocks; add a `:root` custom property and mirror it in the theme config."
+    ]
+  }
+}

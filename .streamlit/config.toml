@@ -1,0 +1,45 @@
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+base = "dark"
+primaryColor = "#c8321e"
+backgroundColor = "#16181b"
+secondaryBackgroundColor = "#202327"
+textColor = "#f4f4f0"
+linkColor = "#e3a21a"
+redColor = "#e2563f"
+orangeColor = "#e3a21a"
+greenColor = "#3fae74"
+borderColor = "#33373c"
+dataframeBorderColor = "#33373c"
+dataframeHeaderBackgroundColor = "#202327"
+showWidgetBorder = true
+showSidebarBorder = true
+baseRadius = "3px"
+buttonRadius = "3px"
+font = "Sofia Sans, sans-serif"
+headingFont = "Sofia Sans Condensed, sans-serif"
+headingFontWeights = [900, 900, 800, 800, 800, 800]
+baseFontSize = 15
+chartCategoricalColors = ["#e3a21a", "#f4f4f0", "#c8321e", "#3fae74", "#8a8f96"]
+
+[[theme.fontFaces]]
+family = "Sofia Sans"
+url = "app/static/fonts/SofiaSans.woff2"
+weight = "100 900"
+
+[[theme.fontFaces]]
+family = "Sofia Sans Condensed"
+url = "app/static/fonts/SofiaSansCondensed.woff2"
+weight = "100 900"
+
+[theme.sidebar]
+backgroundColor = "#202327"
+secondaryBackgroundColor = "#16181b"

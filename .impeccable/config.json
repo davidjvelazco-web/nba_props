@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "border-accent-on-rounded",
+        "value": "*",
+        "files": [
+          "ui.py"
+        ],
+        "createdAt": "2026-11-09T22:00:54.326Z",
+        "reason": "Claude decided: only hit is the header nav underline (ui.py:22); that rule forces border-radius:0 on the links"
+      }
+    ]
+  }
+}

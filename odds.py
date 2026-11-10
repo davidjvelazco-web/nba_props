@@ -1,0 +1,187 @@
+"""Sportsbook prop lines. Primary: The Odds API (https://the-odds-api.com). Fallback: PropLine
+(https://prop-line.com), used when The Odds API is out of credits, rejects the key, or is unreachable.
+
+Both serve the same response shape: bookmakers -> markets -> outcomes {name Over/Under,
+description = player, point = line, price = American odds}, with the same NBA market keys.
+
+Cost per prop lookup: The Odds API 1 credit (500/month free; finding the game is free).
+PropLine 1 request to find the game (cached 10 min) + 1 per lookup (1,000/day free).
+"""
+import time
+from datetime import date, datetime, timedelta, timezone
+
+import requests
+
+from model import norm_name
+
+MARKETS = {
+    "PTS": "player_points", "REB": "player_rebounds", "AST": "player_assists", "3PM": "player_threes",
+    "STL": "player_steals", "BLK": "player_blocks", "TOV": "player_turnovers",
+    "PRA": "player_points_rebounds_assists", "P+R": "player_points_rebounds",
+    "P+A": "player_points_assists", "R+A": "player_rebounds_assists",
+}
+
+# Display names, most popular US books first (this order sorts the results).
+BOOK_NAMES = {
+    "draftkings": "DraftKings", "fanduel": "FanDuel", "betmgm": "BetMGM", "williamhill_us": "Caesars",
+    "espnbet": "ESPN BET", "fanatics": "Fanatics", "betrivers": "BetRivers", "bovada": "Bovada",
+}
+
+PROVIDERS = [
+    {   # Caesars and Fanatics only return data on The Odds API's paid plans.
+        "name": "The Odds API", "secret": "ODDS_API_KEY",
+        "base": "https://api.the-odds-api.com/v4/sports/basketball_nba", "auth": "query",
+        "books": ["draftkings", "fanduel", "betmgm", "williamhill_us", "espnbet", "fanatics", "betrivers", "bovada"],
+        "left_header": "x-requests-remaining", "left_unit": "credits left this month",
+    },
+    {   # PropLine does not carry Caesars or ESPN BET.
+        "name": "PropLine", "secret": "PROPLINE_API_KEY",
+        "base": "https://api.prop-line.com/v1/sports/basketball_nba", "auth": "header",
+        "books": ["draftkings", "fanduel", "betmgm", "fanatics", "betrivers", "bovada"],
+        "left_header": "x-daily-remaining", "left_unit": "requests left today",
+    },
+]
+
+SKIP_AFTER_REFUSAL = 3600     # seconds to stop trying a provider that is out of quota or rejects the key
+EVENTS_TTL = 600              # seconds to reuse a provider's event list
+_skip_until: dict = {}        # provider name -> unix time
+_events_cache: dict = {}      # provider name -> (fetched at, events)
+
+
+class OddsError(Exception):
+    def __init__(self, msg: str, refused: bool = False):
+        super().__init__(msg)
+        self.refused = refused  # out of quota / bad key: stop trying this provider for a while
+
+
+def _get(prov: dict, key: str, path: str, **params) -> tuple[object, int | None]:
+    headers = {}
+    if prov["auth"] == "header":
+        headers["X-API-Key"] = key
+    else:
+        params["apiKey"] = key
+    try:
+        r = requests.get(prov["base"] + path, params=params, headers=headers, timeout=20)
+    except requests.RequestException:
+        raise OddsError(f"Couldn't reach {prov['name']}.")
+    if r.status_code in (401, 403):
+        raise OddsError(f"{prov['name']} refused the request (bad key or out of credits).", refused=True)
+    if r.status_code == 429:
+        raise OddsError(f"{prov['name']} is out of requests for now.", refused=True)
+    if not r.ok:
+        raise OddsError(f"{prov['name']} returned {r.status_code}.")
+    left = r.headers.get(prov["left_header"])
+    return r.json(), int(float(left)) if left else None
+
+
+def _tip_us_date(commence: str) -> date:
+    t = datetime.fromisoformat(str(commence).replace("Z", "+00:00"))
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    # Shift UTC tip-off back 6h so evening ET/PT games land on their US calendar date.
+    return (t.astimezone(timezone.utc) - timedelta(hours=6)).date()
+
+
+def find_event(prov: dict, key: str, team_nickname: str, game_date: date):
+    cached = _events_cache.get(prov["name"])
+    if cached and time.time() - cached[0] < EVENTS_TTL:
+        events = cached[1]
+    else:
+        events, _ = _get(prov, key, "/events")
+        _events_cache[prov["name"]] = (time.time(), events)
+    for ev in events:
+        teams = f"{ev['home_team']} {ev['away_team']}"
+        if _tip_us_date(ev["commence_time"]) == game_date and team_nickname.lower() in teams.lower():
+            return ev
+    return None
+
+
+def parse_lines(payload: dict, market: str, player_name: str) -> list[dict]:
+    """One row per book: its main line for this player with over/under prices."""
+    target = norm_name(player_name)
+    rows = []
+    for bk in payload.get("bookmakers", []):
+        for m in bk.get("markets", []):
+            if m.get("key") != market:
+                continue
+            by_point = {}
+            for o in m.get("outcomes", []):
+                if norm_name(o.get("description") or "") != target or o.get("point") is None:
+                    continue
+                by_point.setdefault(float(o["point"]), {})[str(o["name"]).lower()] = int(o["price"])
+            # Main line: the point priced on both sides, closest to even money.
+            both = [(pt, p) for pt, p in by_point.items() if "over" in p and "under" in p]
+            if both:
+                pt, p = min(both, key=lambda x: abs(x[1]["over"] - x[1]["under"]))
+                rows.append({"book_key": bk["key"], "book": BOOK_NAMES.get(bk["key"], bk.get("title", bk["key"])),
+                             "line": pt, "over": p["over"], "under": p["under"]})
+    order = list(BOOK_NAMES)
+    return sorted(rows, key=lambda r: order.index(r["book_key"]) if r["book_key"] in order else 99)
+
+
+def get_lines(keys: dict, team_nickname: str, game_date: date, stat: str, player_name: str) -> dict:
+    """Try each provider with a key, in order, until one answers.
+    keys: {secret name: api key}. Returns {rows, provider, left, unit, notes, no_game}."""
+    notes, market = [], MARKETS[stat]
+    for prov in PROVIDERS:
+        key = keys.get(prov["secret"])
+        if not key:
+            continue
+        if time.time() < _skip_until.get(prov["name"], 0):
+            notes.append(f"{prov['name']} skipped: it refused the last request (out of credits or bad key).")
+            continue
+        try:
+            ev = find_event(prov, key, team_nickname, game_date)
+            if ev is None:
+                return {"rows": [], "provider": prov["name"], "left": None, "unit": prov["left_unit"],
+                        "notes": notes, "no_game": True}
+            payload, left = _get(prov, key, f"/events/{ev['id']}/odds", markets=market,
+                                 bookmakers=",".join(prov["books"]), oddsFormat="american")
+            return {"rows": parse_lines(payload, market, player_name), "provider": prov["name"], "left": left,
+                    "unit": prov["left_unit"], "notes": notes, "no_game": False}
+        except OddsError as e:
+            if e.refused:
+                _skip_until[prov["name"]] = time.time() + SKIP_AFTER_REFUSAL
+            notes.append(str(e))
+    return {"rows": [], "provider": None, "left": None, "unit": "", "notes": notes, "no_game": False}
+
+
+# ---------------------------------------------------------------- game lines (spreads + totals)
+
+def parse_game_lines(events: list) -> list[dict]:
+    """One row per (game, book): the home team's spread and the game total."""
+    rows = []
+    for ev in events:
+        home, away = ev.get("home_team"), ev.get("away_team")
+        for bk in ev.get("bookmakers", []):
+            spread = total = None
+            for m in bk.get("markets", []):
+                for o in m.get("outcomes", []):
+                    if m.get("key") == "spreads" and o.get("name") == home and o.get("point") is not None:
+                        spread = float(o["point"])
+                    if m.get("key") == "totals" and str(o.get("name")).lower() == "over" and o.get("point") is not None:
+                        total = float(o["point"])
+            if spread is not None or total is not None:
+                rows.append({"event_id": str(ev.get("id")), "commence_time": ev.get("commence_time"),
+                             "home_team": home, "away_team": away, "book": bk.get("key"),
+                             "home_spread": spread, "total": total})
+    return rows
+
+
+def get_game_lines(keys: dict) -> dict:
+    """Spreads and totals for every listed NBA game, in one request.
+    PropLine is tried first (1 request, 1,000/day free) to save The Odds API's monthly credits
+    for player props; The Odds API (2 credits) is the fallback."""
+    notes = []
+    for prov in sorted(PROVIDERS, key=lambda p: p["name"] != "PropLine"):
+        key = keys.get(prov["secret"])
+        if not key:
+            continue
+        try:
+            events, left = _get(prov, key, "/odds", markets="spreads,totals", bookmakers=",".join(prov["books"]),
+                                oddsFormat="american")
+            return {"rows": parse_game_lines(events), "provider": prov["name"], "left": left,
+                    "unit": prov["left_unit"], "notes": notes}
+        except OddsError as e:
+            notes.append(str(e))
+    return {"rows": [], "provider": None, "left": None, "unit": "", "notes": notes}
