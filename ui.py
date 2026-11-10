@@ -49,7 +49,7 @@ header[data-testid="stHeader"]::after{content:var(--np-when,"");position:absolut
 /* ---- blocks ---- */
 .np{font-family:var(--sans);color:var(--chalk);font-variant-numeric:tabular-nums}
 .np-head{display:grid;grid-template-columns:1fr auto;align-items:end;gap:2rem;border-top:5px solid var(--chalk);padding-top:1rem}
-.np-head h1{font:900 clamp(3rem,7vw,6rem)/.86 var(--cond);text-transform:uppercase;margin:0;padding:0;color:var(--chalk);letter-spacing:-.005em}
+.np-head h1{font:900 clamp(3rem,7vw,6rem)/.86 var(--cond);text-transform:uppercase;margin:0;padding:0;color:var(--chalk);letter-spacing:-.005em;overflow-wrap:anywhere}
 .np-head.bare{grid-template-columns:1fr;border-top:0;padding-top:0}
 .np-head.bare .np-figs{gap:2rem}
 .np-head.bare .lab{text-align:left}
@@ -120,6 +120,10 @@ header[data-testid="stHeader"]::after{content:var(--np-when,"");position:absolut
 .np-board tr.hit td.res{color:var(--win)}.np-board tr.miss td.res{color:var(--loss)}
 .np-board tr.pending td.res{color:var(--amber)}.np-board tr.void td,.np-board tr.push td.res{color:var(--mute)}
 .np-board .tag{font-size:.75rem;letter-spacing:.1em;color:var(--amber);margin-left:.4rem}
+.np-board a.del{color:#5d6168!important;text-decoration:none!important;font-weight:900;font-size:1.2rem;line-height:1;padding:0 .3rem;margin:0 .45rem 0 -.3rem}
+.np-board a.del:hover,.np-board a.del:focus-visible{color:var(--flag)!important}
+.np-board a.go{color:var(--amber)!important;text-decoration:underline;text-underline-offset:3px}
+.np-board a.go:hover{color:var(--chalk)!important}
 .np-scroll{overflow-x:auto}
 
 .np-empty{border-top:5px solid var(--chalk);padding-top:1rem;max-width:44rem}
@@ -161,6 +165,11 @@ header[data-testid="stHeader"]::after{content:var(--np-when,"");position:absolut
 
 def esc(s) -> str:
     return html.escape(str(s))
+
+
+def link(url: str, text: str) -> str:
+    """A link out to another site, opened in a new tab."""
+    return f'<a class="go" href="{esc(url)}" target="_blank" rel="noopener noreferrer">{esc(text)}</a>'
 
 
 def flap(text: str, tone: str = "", size: str = "") -> str:

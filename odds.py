@@ -6,9 +6,14 @@ description = player, point = line, price = American odds}, with the same NBA ma
 
 Cost per prop lookup: The Odds API 1 credit (500/month free; finding the game is free).
 PropLine 1 request to find the game (cached 10 min) + 1 per lookup (1,000/day free).
+
+The Odds API also returns, per pick, a link that opens the book with that pick in the bet slip
+(DraftKings, FanDuel, BetMGM, BetRivers, ESPN BET). PropLine only gives a link to the game page.
 """
+import re
 import time
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import parse_qs, quote, urlsplit
 
 import requests
 
@@ -108,13 +113,16 @@ def parse_lines(payload: dict, market: str, player_name: str) -> list[dict]:
             for o in m.get("outcomes", []):
                 if norm_name(o.get("description") or "") != target or o.get("point") is None:
                     continue
-                by_point.setdefault(float(o["point"]), {})[str(o["name"]).lower()] = int(o["price"])
+                by_point.setdefault(float(o["point"]), {})[str(o["name"]).lower()] = (int(o["price"]), o.get("link"))
             # Main line: the point priced on both sides, closest to even money.
             both = [(pt, p) for pt, p in by_point.items() if "over" in p and "under" in p]
             if both:
-                pt, p = min(both, key=lambda x: abs(x[1]["over"] - x[1]["under"]))
+                pt, p = min(both, key=lambda x: abs(x[1]["over"][0] - x[1]["under"][0]))
+                game = bk.get("link")  # the book's page for the game, used when a pick has no bet-slip link
                 rows.append({"book_key": bk["key"], "book": BOOK_NAMES.get(bk["key"], bk.get("title", bk["key"])),
-                             "line": pt, "over": p["over"], "under": p["under"]})
+                             "line": pt, "over": p["over"][0], "under": p["under"][0],
+                             "over_link": p["over"][1] or game, "under_link": p["under"][1] or game,
+                             "direct": bool(p["over"][1] and p["under"][1])})
     order = list(BOOK_NAMES)
     return sorted(rows, key=lambda r: order.index(r["book_key"]) if r["book_key"] in order else 99)
 
@@ -136,7 +144,8 @@ def get_lines(keys: dict, team_nickname: str, game_date: date, stat: str, player
                 return {"rows": [], "provider": prov["name"], "left": None, "unit": prov["left_unit"],
                         "notes": notes, "no_game": True}
             payload, left = _get(prov, key, f"/events/{ev['id']}/odds", markets=market,
-                                 bookmakers=",".join(prov["books"]), oddsFormat="american")
+                                 bookmakers=",".join(prov["books"]), oddsFormat="american",
+                                 includeLinks="true", includeSids="true")
             return {"rows": parse_lines(payload, market, player_name), "provider": prov["name"], "left": left,
                     "unit": prov["left_unit"], "notes": notes, "no_game": False}
         except OddsError as e:
@@ -144,6 +153,42 @@ def get_lines(keys: dict, team_nickname: str, game_date: date, stat: str, player
                 _skip_until[prov["name"]] = time.time() + SKIP_AFTER_REFUSAL
             notes.append(str(e))
     return {"rows": [], "provider": None, "left": None, "unit": "", "notes": notes, "no_game": False}
+
+
+# ---------------------------------------------------------------- links into a sportsbook
+
+def fill_link(url, state: str | None = None) -> str | None:
+    """A provider link made ready to open. BetMGM and BetRivers run one site per state, so their
+    links carry a {state} placeholder; returns None when that can't be filled or the link isn't https."""
+    if not isinstance(url, str) or not url.startswith("https://"):
+        return None
+    url = (url.replace("{state}", (state or "{state}").lower())
+           .replace("{pickType}", "single").replace("{wagerAmount}", ""))
+    return None if "{" in url else url
+
+
+def parlay_link(book_key: str, links: list, state: str | None = None) -> str | None:
+    """One link that puts every leg in the book's bet slip, built from each leg's single-pick link.
+    None for books whose multi-pick format isn't known (BetMGM) or when a link doesn't fit the pattern."""
+    try:
+        qs = [parse_qs(urlsplit(u).query) for u in links]
+        if book_key == "fanduel":
+            return "https://sportsbook.fanduel.com/addToBetslip?" + "&".join(
+                f"marketId[{i}]={quote(q['marketId'][0])}&selectionId[{i}]={quote(q['selectionId'][0])}"
+                for i, q in enumerate(qs))
+        if book_key == "draftkings":
+            return "https://sportsbook.draftkings.com/?outcomes=" + "+".join(
+                quote(q["outcomes"][0], safe="") for q in qs)
+        if book_key == "espnbet":
+            fields = ("market_selection_id", "odds_numerator", "odds_denominator")
+            return "https://sportsbook.thescore.bet/?" + "&".join(
+                f"{f}[{i}]={quote(q[f + '[0]'][0])}" for i, q in enumerate(qs) for f in fields)
+        if book_key == "betrivers":
+            ids = [re.search(r"coupon=[^|]*\|(\d+)\|", u).group(1) for u in links]
+            return fill_link(f"{links[0].split('?coupon=')[0]}?coupon=combination|{','.join(ids)}|", state)
+    except (KeyError, IndexError, AttributeError):
+        return None
+    return None
 
 
 # ---------------------------------------------------------------- game lines (spreads + totals)
@@ -156,8 +201,13 @@ def parse_game_lines(events: list) -> list[dict]:
         for bk in ev.get("bookmakers", []):
             spread = total = None
             for m in bk.get("markets", []):
+                # PropLine files alternate lines, team totals and period lines under the same market keys.
+                if m.get("line_type", "main") != "main" or m.get("team") or m.get("period"):
+                    continue
                 for o in m.get("outcomes", []):
-                    if m.get("key") == "spreads" and o.get("name") == home and o.get("point") is not None:
+                    # Books shorten team names ("NY Knicks"), so match the home team on its last word.
+                    is_home = str(home).split()[-1].lower() in str(o.get("name")).lower()
+                    if m.get("key") == "spreads" and is_home and o.get("point") is not None:
                         spread = float(o["point"])
                     if m.get("key") == "totals" and str(o.get("name")).lower() == "over" and o.get("point") is not None:
                         total = float(o["point"])

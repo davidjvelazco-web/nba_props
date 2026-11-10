@@ -6,6 +6,7 @@ gatherUsageStats = false
 
 [client]
 toolbarMode = "viewer"
+showErrorDetails = "none"
 
 [theme]
 base = "dark"

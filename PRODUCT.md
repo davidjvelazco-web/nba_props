@@ -43,10 +43,12 @@ Every adjustment is shown in the interface, so nothing is a black box.
 
 - **Live mode:** during a game, the app reads NBA.com's live box score every 30 seconds. The live estimate is current stats plus expected production over the remaining minutes, with cuts for foul trouble and blowouts.
 - **Injured teammates:** for each teammate who is Out or Doubtful, the app compares the player's minutes, shot attempts, stat rate and FG% with and without him. Small samples are pulled toward no change.
-- **Saved props:** stored in a local SQLite file (`props.db`). "Check results" grades finished games as hit, miss, push or void. Settled pregame props produce a per-stat correction to future projections, which starts small until there is more history.
+- **Accounts:** users sign up and log in with an email and password (`auth.py`); the whole app is behind the log-in. Passwords are stored as salted scrypt hashes and login sessions last 30 days.
+- **Saved props:** stored per account in a local SQLite file (`props.db`). "Check results" grades finished games as hit, miss, push or void. Settled pregame props produce a per-stat correction to future projections, which starts small until there is more history.
 - **Sportsbook lines** (keys go in `.streamlit/secrets.toml`):
   - **Primary, The Odds API (`ODDS_API_KEY`):** DraftKings, FanDuel, BetMGM, ESPN BET, BetRivers, Bovada; Caesars and Fanatics on paid plans. 1 credit per lookup, 500 a month free.
   - **Fallback, PropLine (`PROPLINE_API_KEY`):** used when The Odds API is out of credits, rejects the key, or can't be reached. It's then skipped for an hour after a refusal. Covers DraftKings, FanDuel, BetMGM, BetRivers, Fanatics and Bovada, but not Caesars or ESPN BET. 1,000 requests a day free.
+  - **Links into the books:** the Book lines table links each book's Over and Under straight into its bet slip, and the Parlay page can send all legs to one book. Bet-slip links come from The Odds API only; PropLine gives game-page links.
   - Lookups are cached for 5 minutes. A Book lines board prices every book's line with the model. Manual entry is always available.
 - **Local only.** Friends can't use the app, or share the saved-props database, unless it's hosted somewhere. Hosting is undecided.
 - **Defensive assignments are estimated** from past head-to-head matchups. They are not known in advance.

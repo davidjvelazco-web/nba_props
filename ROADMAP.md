@@ -6,7 +6,7 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
 ## Where things stand
 
 - **App:** prop projections, live box-score mode, injured-teammate adjustments, book lines, and private
-  saved props per browser. Launch with `run.bat` (this PC only) or `host.bat` (public link via ngrok).
+  saved props per account (email + password log-in, `auth.py`). Launch with `run.bat` (this PC only) or `host.bat` (public link via ngrok).
 - **Model:** backtested on past seasons. It beats season-average and last-10 baselines on every stat.
   The biggest recent gain was vacated minutes; see `backtest_out/report.md`.
 - **Odds:** The Odds API first, PropLine as fallback. Keys are in `.streamlit/secrets.toml`.
@@ -18,14 +18,14 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
 ## Next up, in priority order
 
 1. **Lock down the public site** (from the 2026-11-09 security review):
-   - [ ] Set `showErrorDetails = "none"` under `[client]` in `.streamlit/config.toml`. Crash pages
+   - [x] Set `showErrorDetails = "none"` under `[client]` in `.streamlit/config.toml`. Crash pages
          currently show your Windows username and file paths.
-   - [ ] Add `--server.address 127.0.0.1` to `run.bat`. It currently serves to anyone on the same Wi-Fi.
-   - [ ] Rate-limit visitors. Fetch book lines only when someone clicks a button, cap lookups per
-         browser per hour, and limit the game date to the next few days. Visitors can currently drain
-         the 500/month Odds API credits and get the home IP throttled by NBA.com.
-   - [ ] Block backdated saves: only allow today or later, and only before tip-off. Right now anyone
-         can save past games and skew the shared learned correction for everyone.
+   - [x] Add `--server.address 127.0.0.1` to `run.bat`. It currently serves to anyone on the same Wi-Fi.
+   - [x] Rate-limit visitors. Book lines are fetched only on a button press, capped at 15 an hour
+         and 40 a day per account; new player look-ups are capped at 60 an hour; the game date is
+         limited to yesterday through 7 days ahead. Sign-up is still open to anyone with the link.
+   - [x] Block backdated saves: a prop cannot be saved once its game is over. Saves after tip-off
+         are still allowed but marked LIVE, which keeps them out of the shared learned correction.
 2. **Finish git setup:**
    - [ ] Set your commit name and email. GitHub's no-reply address keeps your real email private.
    - [ ] Make the first commit.
@@ -35,7 +35,8 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
 4. **Test real betting lines in the model:** once a few months of nights are logged, backtest
    using the real spread and total. The ratings-based stand-in was too weak to use.
 5. **Smaller items:**
-   - [ ] Add a "Reset my ID" option for saved props, and the `Secure` flag on the cookie.
+   - [ ] Accounts: add a way to reset a forgotten password (there is no email sending yet), and
+         consider an invite code so strangers who find the link cannot sign up.
    - [ ] Pin versions in `requirements.txt` and run `pip-audit` now and then.
    - [ ] Log lookups, saves and remaining credits so abuse would be visible.
    - [ ] Consider moving the project out of OneDrive. API keys and `props.db` currently sync to the
@@ -57,3 +58,8 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
   gains from vacated minutes will be somewhat smaller (late scratches).
 - **Biggest remaining error:** minutes surprises nobody announces ahead of time, like in-game
   injuries, foul trouble and coaching decisions.
+
+
+
+- Add multiple legs into one prop and calculate total probability
+- Export legs to sportsbook sites to automatically put prop in

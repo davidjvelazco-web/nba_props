@@ -8,6 +8,7 @@ __pycache__/
 *.pyc
 backtest_cache/
 .impeccable/hook.cache.json
+graphify-out/
 
 # personal Claude Code settings
 .claude/settings.local.json

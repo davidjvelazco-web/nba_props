@@ -249,6 +249,18 @@ def implied(odds: int) -> float:
     return -odds / (-odds + 100) if odds < 0 else 100 / (odds + 100)
 
 
+def parlay(probs: list, odds: list) -> dict:
+    """Chance that every leg hits, treating the legs as independent, against the book's parlay price
+    (each leg's decimal odds multiplied). odds: American price per leg, None where unknown; the price,
+    edge and EV per $100 are None unless every leg has one."""
+    p = float(np.prod(probs))
+    if any(o is None for o in odds):
+        return {"prob": p, "decimal": None, "implied": None, "edge": None, "ev": None}
+    dec = float(np.prod([1 / implied(int(o)) for o in odds]))
+    return {"prob": p, "decimal": dec, "implied": 1 / dec, "edge": p - 1 / dec,
+            "ev": p * (dec - 1) * 100 - (1 - p) * 100}
+
+
 def project(logs: pd.DataFrame, stat: str, team_def: pd.DataFrame, opp_id, def_factors: dict,
             min_factor: float, rate_adj: dict | None = None, vacancy: dict | None = None) -> dict:
     """def_factors: {component stat: defender factor}; rate_adj: {component stat: teammate-absence

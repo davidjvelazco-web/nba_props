@@ -35,8 +35,10 @@ def _conn():
     cols = {r[1] for r in c.execute("PRAGMA table_info(props)")}
     if "book" not in cols:  # added with sportsbook line pulling; older databases lack it
         c.execute("ALTER TABLE props ADD COLUMN book TEXT")
-    if "owner" not in cols:  # added with per-browser saved props; older rows have no owner until claimed
+    if "owner" not in cols:  # account id (as text); rows saved before accounts hold a per-browser ID
         c.execute("ALTER TABLE props ADD COLUMN owner TEXT")
+    if "bet_links" not in cols:  # JSON {book key: {book, line, odds, link, direct}} for the saved side
+        c.execute("ALTER TABLE props ADD COLUMN bet_links TEXT")
     return c
 
 
@@ -48,13 +50,24 @@ def save_prop(**f) -> int:
         return cur.lastrowid
 
 
+def find_duplicate(owner: str, player_id: int, game_date: str, stat: str, side: str, line: float, book) -> dict | None:
+    """A prop this owner already saved for the same player, game date, stat and side. Saving it again
+    counts as new only when it is at a different sportsbook with a different line (book None = manual entry)."""
+    with _conn() as c:
+        row = c.execute(
+            "SELECT line, book FROM props WHERE owner = ? AND player_id = ? AND game_date = ? AND stat = ? "
+            "AND side = ? AND (line = ? OR COALESCE(book, '') = COALESCE(?, '')) ORDER BY line = ? DESC LIMIT 1",
+            (owner, player_id, game_date, stat, side, line, book, line)).fetchone()
+    return {"line": row[0], "book": row[1]} if row else None
+
+
 def delete_prop(prop_id: int, owner: str):
     with _conn() as c:
         c.execute("DELETE FROM props WHERE id = ? AND owner = ?", (prop_id, owner))
 
 
 def all_props(owner: str | None = None) -> pd.DataFrame:
-    """Everyone's props, or only one browser's when owner is given."""
+    """Everyone's props, or only one account's when owner is given."""
     with _conn() as c:
         if owner is None:
             return pd.read_sql("SELECT * FROM props ORDER BY game_date DESC, id DESC", c)
@@ -62,10 +75,10 @@ def all_props(owner: str | None = None) -> pd.DataFrame:
                            params=(owner,))
 
 
-def claim_unowned(owner: str) -> int:
-    """Give props saved before per-browser lists existed to this owner. Returns how many."""
+def move_props(old_owner: str, new_owner: str) -> int:
+    """Hand one owner's props to another (a browser's pre-account list to its account). Returns how many."""
     with _conn() as c:
-        return c.execute("UPDATE props SET owner = ? WHERE owner IS NULL", (owner,)).rowcount
+        return c.execute("UPDATE props SET owner = ? WHERE owner = ?", (new_owner, old_owner)).rowcount
 
 
 def settle(fetch_logs, stat_cols: dict, today: date) -> int:
