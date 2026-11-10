@@ -1,9 +1,9 @@
 """Data fetching and probability model for NBA player props.
 
-Projection = per-minute rate (recency weighted) x projected minutes
-             x opponent team-defense factor x defender factor x return-from-injury factor
-Probability comes from a negative binomial (or Poisson) with that mean and the
-player's own historical dispersion.
+Projection = per-minute rate (recency weighted, pulled toward the league rate when history is thin)
+             x projected minutes x opponent team-defense factor x defender factor x return-from-injury factor
+Probability comes from a negative binomial (or Poisson) averaged over ten minutes scenarios, from a
+short night to a long one, with a spread that blends the player's own history with the stat's norm.
 """
 import re
 import time
@@ -39,9 +39,9 @@ DISPERSION_SCALE = 1.1      # widens the outcome spread a little (backtest-tuned
 # 2024-25 and checked on 2025-26 and 2026-27. Corrects the model's tilt toward unders and its
 # overconfidence at the extremes. Refit whenever the settings above change.
 CALIBRATION = {
-    'PTS': (0.1354, 0.9343), 'REB': (0.058, 0.9611), 'AST': (0.0818, 0.9456), '3PM': (0.0337, 0.8447),
-    'STL': (0.0315, 0.8543), 'BLK': (-0.1697, 0.782), 'TOV': (0.0697, 0.9754), 'PRA': (0.1418, 0.9956),
-    'P+R': (0.123, 0.9703), 'P+A': (0.1338, 0.958), 'R+A': (0.0759, 0.9366),
+    'PTS': (0.0535, 0.9424), 'REB': (-0.001, 0.9479), 'AST': (-0.0005, 0.9883), '3PM': (0.0421, 1.0931),
+    'STL': (0.0328, 0.9428), 'BLK': (-0.1281, 0.9247), 'TOV': (0.0304, 1.0468), 'PRA': (0.0841, 1.0428),
+    'P+R': (0.0623, 1.0019), 'P+A': (0.0576, 0.9753), 'R+A': (0.0289, 0.9466),
 }
 # Vacated minutes (backtest-tuned, the largest single gain): when regulars sit, the remaining players
 # share their minutes evenly; when regulars return, minutes come back down. Measured against how many
@@ -51,11 +51,32 @@ ROTATION_SIZE = 8        # vacated minutes are split across ~8 remaining rotatio
 REGULAR_MIN = 15         # a regular averages 15+ minutes over his last 10 games...
 REGULAR_RECENT = 10      # ...and has played for the team within its last 10 games
 MAX_MINUTES = 44.0
+# Thin histories (backtest-tuned): each per-minute rate is blended with the league rate, as if the player
+# had this many extra recency-weighted minutes at the league rate. Matters for players with few games.
+RATE_PRIOR_MIN = {"PTS": 50, "REB": 50, "AST": 50, "FG3M": 50, "STL": 200, "BLK": 50, "TOV": 100}
+LEAGUE_RATE = {'PTS': 0.4736, 'REB': 0.18, 'AST': 0.1076, 'FG3M': 0.0521, 'STL': 0.0305, 'BLK': 0.0203, 'TOV': 0.0545}
+# Spread (backtest-tuned): a player's own variance-to-mean ratio is noisy, so it is blended with the
+# stat's typical ratio; his own history gets half the weight at 40 effective games.
+DISPERSION_PRIOR_GAMES = 40
+DISPERSION_NORM = {'PTS': 3.69, 'REB': 1.523, 'AST': 1.362, '3PM': 1.238, 'STL': 1.148, 'BLK': 1.135, 'TOV': 1.134,
+                   'PRA': 3.954, 'P+R': 3.857, 'P+A': 3.672, 'R+A': 1.843}
+# Minutes scenarios (backtest-tuned): actual minutes divided by projected minutes at the 5th, 15th, ...
+# 95th percentile, by projected-minutes bucket, scaled to average 1. The outcome distribution is the
+# average over these ten equally likely nights, which captures early exits and extended runs.
+MINUTE_BUCKETS = (12, 20, 28)   # projected minutes: under 12, 12-20, 20-28, 28+
+MINUTE_SCENARIOS = (
+    (0.170, 0.298, 0.433, 0.577, 0.731, 0.921, 1.142, 1.412, 1.784, 2.533),
+    (0.292, 0.554, 0.725, 0.841, 0.940, 1.033, 1.134, 1.261, 1.442, 1.778),
+    (0.578, 0.747, 0.840, 0.910, 0.970, 1.034, 1.096, 1.163, 1.253, 1.408),
+    (0.702, 0.833, 0.901, 0.954, 0.996, 1.032, 1.069, 1.109, 1.159, 1.246),
+)
+SCENARIO_SPREAD = 0.7           # share of the spread left inside one scenario; the rest is minutes
 
 ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba"
 TEAMS = teams.get_teams()
 TEAM_BY_ABBR = {t["abbreviation"]: t for t in TEAMS}
 TEAM_BY_NAME = {t["full_name"]: t for t in TEAMS}
+ESPN_NAMES = {"LA Clippers": "Los Angeles Clippers"}  # ESPN team names that differ from NBA.com's
 
 
 def season_str(d: date, back: int = 0) -> str:
@@ -115,7 +136,7 @@ def espn_injuries() -> dict:
     for team in data.get("injuries", []):
         for inj in team.get("injuries", []):
             name = inj["athlete"]["displayName"]
-            out[norm_name(name)] = {"name": name, "team": team.get("displayName"),
+            out[norm_name(name)] = {"name": name, "team": ESPN_NAMES.get(team.get("displayName"), team.get("displayName")),
                                     "status": inj.get("status"), "comment": inj.get("shortComment", "")}
     return out
 
@@ -124,7 +145,7 @@ def espn_opponent(team_full_name: str, d: date):
     """Opponent's NBA team dict if the team plays on date d, else None."""
     data = requests.get(f"{ESPN}/scoreboard", params={"dates": d.strftime("%Y%m%d")}, timeout=20).json()
     for ev in data.get("events", []):
-        names = [c["team"]["displayName"] for c in ev["competitions"][0]["competitors"]]
+        names = [ESPN_NAMES.get(n, n) for n in (c["team"]["displayName"] for c in ev["competitions"][0]["competitors"])]
         if team_full_name in names:
             other = [n for n in names if n != team_full_name][0]
             return TEAM_BY_NAME.get(other)
@@ -213,13 +234,39 @@ def defender_factor(matchups: pd.DataFrame, baseline: dict, stat: str, excluded_
     return f, m
 
 
-def prob_over_under(mean: float, var: float, line: float) -> dict:
-    """P(over), P(under), P(push) for an integer-valued stat."""
+def minute_scenarios(proj_min: float) -> tuple:
+    return MINUTE_SCENARIOS[int(np.digitize(proj_min, MINUTE_BUCKETS))]
+
+
+def _count_dist(mean: float, var: float):
+    mean = max(mean, 1e-9)
     if var <= mean * 1.0001:
-        dist = sps.poisson(mean)
-    else:
-        n = mean ** 2 / (var - mean)
-        dist = sps.nbinom(n, n / (n + mean))
+        return sps.poisson(mean)
+    n = mean ** 2 / (var - mean)
+    return sps.nbinom(n, n / (n + mean))
+
+
+class ScenarioMix:
+    """A count distribution averaged over equally likely minutes scenarios; each scenario scales the
+    mean (and the variance with it). Offers the parts of the scipy interface the app uses."""
+
+    def __init__(self, mean: float, var: float, ratios):
+        self.parts = [_count_dist(mean * r, var * r) for r in ratios]
+
+    def pmf(self, x):
+        return np.mean([d.pmf(x) for d in self.parts], axis=0)
+
+    def cdf(self, x):
+        return np.mean([d.cdf(x) for d in self.parts], axis=0)
+
+    def ppf(self, q: float) -> int:
+        return int(np.searchsorted(self.cdf(np.arange(0, 400)), q))
+
+
+def prob_over_under(mean: float, var: float, line: float, scenarios=None) -> dict:
+    """P(over), P(under), P(push) for an integer-valued stat. With scenarios (project()["scenarios"]),
+    var is the variance inside one minutes scenario and the result averages over them."""
+    dist = ScenarioMix(mean, var, scenarios) if scenarios is not None else _count_dist(mean, var)
     if float(line).is_integer():
         push = float(dist.pmf(line))
         under = float(dist.cdf(line - 1))
@@ -281,8 +328,10 @@ def project(logs: pd.DataFrame, stat: str, team_def: pd.DataFrame, opp_id, def_f
     proj_min = min(max(hist_min + vac_add, 0.0), MAX_MINUTES) * min_factor
 
     parts, mean = [], 0.0
+    w_minutes = float((w_rate * logs["MIN"]).sum())
     for c in comps:
-        rate = float((w_rate * logs[c]).sum() / (w_rate * logs["MIN"]).sum())
+        prior = RATE_PRIOR_MIN[c]
+        rate = (float((w_rate * logs[c]).sum()) + prior * LEAGUE_RATE[c]) / (w_minutes + prior)
         tf = 1.0
         if opp_id is not None and opp_id in team_def.index:
             tf = 1 + TEAM_DEF_SHRINK * (team_def.loc[opp_id, c] - 1)
@@ -295,8 +344,13 @@ def project(logs: pd.DataFrame, stat: str, team_def: pd.DataFrame, opp_id, def_f
     total = logs[comps].sum(axis=1)
     hist_mean = float(np.average(total, weights=w_rate))
     hist_var = float(np.average((total - hist_mean) ** 2, weights=w_rate))
-    dispersion = (hist_var / hist_mean if hist_mean > 0 else 1.0) * DISPERSION_SCALE
-    return {"mean": mean, "var": max(dispersion, 1.0) * mean, "dispersion": dispersion,
+    own = (hist_var / hist_mean if hist_mean > 0 else 1.0) * DISPERSION_SCALE
+    n_eff = float(w_rate.sum() ** 2 / (w_rate ** 2).sum())   # effective number of games behind the estimate
+    trust = n_eff / (n_eff + DISPERSION_PRIOR_GAMES)
+    dispersion = trust * own + (1 - trust) * DISPERSION_NORM[stat]
+    # "var" is the variance inside one minutes scenario; prob_over_under averages over "scenarios".
+    return {"mean": mean, "var": max(dispersion * SCENARIO_SPREAD, 1.0) * mean, "dispersion": dispersion,
+            "scenarios": minute_scenarios(proj_min),
             "hist_min": hist_min, "proj_min": proj_min, "parts": parts, "total": total,
             "vac_add": vac_add, "vac_hist": vac_hist}
 

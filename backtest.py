@@ -7,8 +7,12 @@ later seasons they never saw.
 
     python backtest.py            # evaluate the current model settings
     python backtest.py --tune     # also search for better settings
+    python backtest.py --fit      # print the fitted constants and recalibration to paste into model.py
 
 Writes backtest_out/report.md. League game logs are cached in backtest_cache/.
+
+If prop_lines_log.py has logged real sportsbook lines for games since played, the report also scores
+the model against them.
 
 What it can't replay: defender matchups (NBA.com only gives season totals) and injured
 teammates (no historical injury reports). Those factors are held at 1 here.
@@ -25,7 +29,7 @@ import pandas as pd
 from nba_api.stats.endpoints import leaguegamelog
 from scipy import stats as sps
 from scipy.optimize import minimize
-from scipy.special import expit, logit
+from scipy.special import expit, logit, logsumexp
 
 import model as M
 
@@ -50,6 +54,9 @@ CURRENT = {   # the settings model.py ships with
     "vac_k": M.VACANCY_MINUTES, "use_k": getattr(M, "VACANCY_USAGE", 0.0),
     "min_out": getattr(M, "MIN_OUTLIER_FRAC", 0.0),
     "vac_mode": getattr(M, "VACANCY_MODE", "flat"),   # "flat": shared evenly; "prop": in proportion to his minutes
+    # Thin-history rate prior (multiple of model.RATE_PRIOR_MIN), spread prior (games), and the share of
+    # the spread left inside one minutes scenario (0 = no minutes scenarios).
+    "rate_k": 1.0, "disp_k": M.DISPERSION_PRIOR_GAMES, "mix_s": M.SCENARIO_SPREAD,
 }
 NEUTRAL_CONTEXT = {"pace_k": 0.0, "b2b_min": 1.0, "opp_b2b": 1.0, "home_adv": 0.0, "total_k": 0.0, "blow_k": 0.0,
                    "vac_k": 0.0, "use_k": 0.0, "min_out": 0.0}
@@ -290,8 +297,12 @@ def replay(P, defense, tdates, params: dict, seasons: list, ctx=({}, {}, {})) ->
             proj_min *= min_f
             tdef = defense.get((si, opps[i], dates[i]), {})
             rate, tf = {}, {}
+            w_minutes = float(np.sum(w_rate * h_min))
+            n_eff = float(np.sum(w_rate) ** 2 / np.sum(w_rate ** 2))
+            trust = n_eff / (n_eff + params["disp_k"]) if params["disp_k"] else 1.0
             for s in BASE_STATS:
-                rate[s] = float(np.sum(w_rate * vals[s][:i][keep]) / np.sum(w_rate * h_min))
+                prior = params["rate_k"] * M.RATE_PRIOR_MIN[s]
+                rate[s] = (float(np.sum(w_rate * vals[s][:i][keep])) + prior * M.LEAGUE_RATE[s]) / (w_minutes + prior)
                 tf[s] = 1 + params["def_shrink"] * (tdef.get(s, 1.0) - 1)
             same_season = (si_arr[:i] == si)
             for stat, comps in stat_cols.items():
@@ -303,12 +314,15 @@ def replay(P, defense, tdates, params: dict, seasons: list, ctx=({}, {}, {})) ->
                 l10 = float(np.mean(sum(vals[c][:i][-10:] for c in comps)))
                 ss = sum(vals[c][:i][same_season] for c in comps)
                 season_avg = float(np.mean(ss)) if len(ss) >= 5 else l10
+                own = (hv / hm if hm > 0 else 1.0) * params["disp_scale"]
                 rows.append((pid, dates[i], SEASONS[si], stat, actual, mean, proj_min, mins[i], vmin[i],
-                             (hv / hm if hm > 0 else 1.0) * params["disp_scale"], season_avg, l10,
+                             trust * own + (1 - trust) * M.DISPERSION_NORM[stat], own, season_avg, l10,
                              math.floor(l10) + 0.5))
-    return pd.DataFrame(rows, columns=["player_id", "date", "season", "stat", "actual", "proj", "proj_min",
-                                       "actual_min", "vac_min", "disp",
-                                       "base_season", "base_l10", "line"])
+    df = pd.DataFrame(rows, columns=["player_id", "date", "season", "stat", "actual", "proj", "proj_min",
+                                     "actual_min", "vac_min", "disp", "disp_raw",
+                                     "base_season", "base_l10", "line"])
+    df["mix_s"] = params["mix_s"]
+    return df
 
 
 # ---------------------------------------------------------------- scoring
@@ -321,20 +335,42 @@ def _dist_arrays(mean, disp):
     return mean, nb, n, n / (n + mean)
 
 
-def log_pmf(mean, disp, x):
-    mean, nb, n, p = _dist_arrays(mean, disp)
-    return np.where(nb, sps.nbinom.logpmf(x, n, p), sps.poisson.logpmf(x, mean))
+def _scenario_arrays(mean, disp, pmin, s):
+    """(rows x scenarios) means and within-scenario spread, as model.ScenarioMix builds them."""
+    ratios = np.asarray(M.MINUTE_SCENARIOS)[np.digitize(np.asarray(pmin, float), M.MINUTE_BUCKETS)]
+    mean = np.maximum(np.asarray(mean, float), 1e-6)[:, None] * ratios
+    return _dist_arrays(mean, (np.asarray(disp, float) * s)[:, None] * np.ones_like(ratios))
 
 
-def p_over(mean, disp, line):
-    mean, nb, n, p = _dist_arrays(mean, disp)
-    k = np.floor(line)
-    return np.where(nb, sps.nbinom.sf(k, n, p), sps.poisson.sf(k, mean))
+def log_pmf(mean, disp, x, pmin=None, s=0.0):
+    """Log probability of x. With s > 0, averaged over the minutes scenarios for projected minutes pmin."""
+    if not s:
+        mean, nb, n, p = _dist_arrays(mean, disp)
+        return np.where(nb, sps.nbinom.logpmf(x, n, p), sps.poisson.logpmf(x, mean))
+    mean, nb, n, p = _scenario_arrays(mean, disp, pmin, s)
+    x = np.asarray(x, float)[:, None]
+    lp = np.where(nb, sps.nbinom.logpmf(x, n, p), sps.poisson.logpmf(x, mean))
+    return logsumexp(lp, axis=1) - np.log(lp.shape[1])
+
+
+def p_over(mean, disp, line, pmin=None, s=0.0):
+    if not s:
+        mean, nb, n, p = _dist_arrays(mean, disp)
+        k = np.floor(line)
+        return np.where(nb, sps.nbinom.sf(k, n, p), sps.poisson.sf(k, mean))
+    mean, nb, n, p = _scenario_arrays(mean, disp, pmin, s)
+    k = np.floor(np.asarray(line, float))[:, None]
+    return np.where(nb, sps.nbinom.sf(k, n, p), sps.poisson.sf(k, mean)).mean(axis=1)
+
+
+def _mix(df: pd.DataFrame) -> dict:
+    """The minutes-scenario arguments for log_pmf / p_over, from a replay() frame."""
+    return {"pmin": df["proj_min"], "s": float(df["mix_s"].iloc[0]) if len(df) else 0.0}
 
 
 def score(df: pd.DataFrame, col: str = "proj") -> dict:
-    lp = np.maximum(log_pmf(df[col], df["disp"], df["actual"]), np.log(1e-12))
-    po = p_over(df[col], df["disp"], df["line"])
+    lp = np.maximum(log_pmf(df[col], df["disp"], df["actual"], **_mix(df)), np.log(1e-12))
+    po = p_over(df[col], df["disp"], df["line"], **_mix(df))
     over = (df["actual"] > df["line"]).astype(float)
     return {"n": len(df), "mae": float(np.mean(np.abs(df["actual"] - df[col]))),
             "log": float(np.mean(lp)), "brier": float(np.mean((po - over) ** 2)),
@@ -348,7 +384,7 @@ def objective(df: pd.DataFrame) -> float:
 
 def recalibrated(df: pd.DataFrame, calib: dict | None) -> np.ndarray:
     """P(over) at the stand-in line, after the per-stat recalibration (raw if calib is None)."""
-    p = np.clip(p_over(df["proj"], df["disp"], df["line"]), 1e-6, 1 - 1e-6)
+    p = np.clip(p_over(df["proj"], df["disp"], df["line"], **_mix(df)), 1e-6, 1 - 1e-6)
     if not calib:
         return p
     ab = np.array([calib.get(s, (0.0, 1.0)) for s in df["stat"]])
@@ -359,7 +395,7 @@ def fit_calibration(df: pd.DataFrame) -> dict:
     """Per-stat logistic recalibration logit(p') = a + b * logit(p), fit by maximum likelihood."""
     out = {}
     for stat, g in df.groupby("stat"):
-        x = logit(np.clip(p_over(g["proj"], g["disp"], g["line"]), 1e-4, 1 - 1e-4))
+        x = logit(np.clip(p_over(g["proj"], g["disp"], g["line"], **_mix(g)), 1e-4, 1 - 1e-4))
         y = (g["actual"] > g["line"]).to_numpy(float)
 
         def nll(ab):
@@ -370,12 +406,95 @@ def fit_calibration(df: pd.DataFrame) -> dict:
     return out
 
 
+def fitted_constants(P, tune_df: pd.DataFrame) -> list:
+    """The data-fitted constants in model.py, as lines to paste: league per-minute rates (history
+    seasons), each stat's typical spread and the minutes scenarios (tuning season)."""
+    hist = P[P["SEASON_IDX"] <= 1]
+    league = {s: round(float(hist[s].sum() / hist["MIN"].sum()), 4) for s in BASE_STATS}
+    norm = {s: round(float(v), 3) for s, v in tune_df.groupby("stat")["disp_raw"].median().items()}
+    norm = {s: norm[s] for s in M.STATS}
+    g = tune_df[tune_df["stat"] == "PTS"]
+    ratio = (g["actual_min"] / g["proj_min"].clip(lower=1)).to_numpy()
+    bucket = np.digitize(g["proj_min"], M.MINUTE_BUCKETS)
+    lines = [f"LEAGUE_RATE = {league!r}", f"DISPERSION_NORM = {norm!r}", "MINUTE_SCENARIOS = ("]
+    for b in range(len(M.MINUTE_BUCKETS) + 1):
+        r = np.quantile(ratio[bucket == b], np.arange(0.05, 1.0, 0.10))
+        lines.append("    (" + ", ".join(f"{v:.3f}" for v in r / r.mean()) + "),")
+    return lines + [")"]
+
+
 def calibration(df: pd.DataFrame, calib: dict | None = None) -> pd.DataFrame:
     po = recalibrated(df, calib)
     over = (df["actual"] > df["line"]).astype(float)
     b = pd.cut(po, [0, .2, .3, .4, .5, .6, .7, .8, 1], include_lowest=True)
     return pd.DataFrame({"pred": po, "over": over, "bucket": b}).groupby("bucket", observed=True).agg(
         props=("over", "size"), predicted=("pred", "mean"), actual=("over", "mean"))
+
+
+# ---------------------------------------------------------------- real sportsbook lines
+
+def real_line_rows(replayed: pd.DataFrame) -> pd.DataFrame:
+    """Prop lines logged by prop_lines_log.py, joined to the replayed model: one row per
+    (player-game, stat, book), using the last line logged before tip-off. Empty until games are played."""
+    import sqlite3
+    from db import DB_PATH
+    try:
+        with sqlite3.connect(DB_PATH) as c:
+            lines = pd.read_sql("SELECT * FROM prop_lines WHERE player_id IS NOT NULL", c)
+    except Exception:   # no table yet
+        return pd.DataFrame()
+    if lines.empty:
+        return lines
+    tip = pd.to_datetime(lines["commence_time"], utc=True)
+    lines = lines[pd.to_datetime(lines["fetched_at"], utc=True) < tip].copy()
+    # Same rule as odds._tip_us_date: shift UTC tip-off back 6h so late games land on their US date.
+    lines["date"] = (tip[lines.index] - pd.Timedelta(hours=6)).dt.tz_localize(None).dt.normalize()
+    lines = lines.sort_values("fetched_at").groupby(["player_id", "date", "stat", "book"], as_index=False).last()
+    cols = ["player_id", "date", "stat", "actual", "proj", "disp", "proj_min", "mix_s"]
+    return lines.merge(replayed[cols], on=["player_id", "date", "stat"])
+
+
+def real_lines_section(m: pd.DataFrame) -> list:
+    """Report section: the model's P(over) at each book's real line against the book's own price."""
+    head = ["", "## Against real sportsbook lines", ""]
+    if not m.empty:
+        m = m[m["actual"] != m["line"]].copy()   # pushes pay nothing either way
+    if m.empty:
+        return head + ["No logged prop lines have been played yet. `prop_lines_log.py` logs them each night; "
+                       "this section fills in as those games finish."]
+    implied = lambda o: np.where(o < 0, -o / (-o + 100.0), 100.0 / (o + 100.0))
+    y = (m["actual"] > m["line"]).to_numpy(float)
+    p = recalibrated(m, M.CALIBRATION)
+    io, iu = implied(m["over_odds"].to_numpy(float)), implied(m["under_odds"].to_numpy(float))
+    book = io / (io + iu)                        # the book's price with its margin removed
+    brier = lambda q: float(np.mean((q - y) ** 2))
+    props = m.groupby(["player_id", "date", "stat"]).ngroups
+    out = head + [
+        f"{len(m):,} lines at {m['book'].nunique()} books for {props:,} player props over {m['date'].nunique()} "
+        f"night{'s' if m['date'].nunique() != 1 else ''}, each the last line logged before tip-off. "
+        "The model is the replay above with the app's recalibration: it knows who actually sat out, which the "
+        "pregame injury report only approximates, and it has no defender or teammate-rate factors.", "",
+        "| Forecast of P(over) | Brier (lower is better) |", "|---|---:|",
+        f"| Model | {brier(p):.4f} |", f"| Book's own price, margin removed | {brier(book):.4f} |",
+        f"| Coin flip | {brier(np.full(len(y), 0.5)):.4f} |", "",
+        "Beating the book's own price on Brier is the test of a real edge. "
+        "Betting the model's biggest edge on each prop (one bet per player prop, at the best book):", "",
+        "| Model edge at least | Bets | Won | Model expected | Profit per $100 bet |", "|---|---:|---:|---:|---:|"]
+    over_edge, under_edge = p - io, (1 - p) - iu
+    m["bet_over"] = over_edge >= under_edge
+    m["edge"] = np.maximum(over_edge, under_edge)
+    m["p_bet"] = np.where(m["bet_over"], p, 1 - p)
+    m["won"] = np.where(m["bet_over"], y == 1, y == 0)
+    odds = np.where(m["bet_over"], m["over_odds"], m["under_odds"]).astype(float)
+    m["profit"] = np.where(m["won"], np.where(odds < 0, 10000.0 / -odds, odds), -100.0)
+    best = m.loc[m.groupby(["player_id", "date", "stat"])["edge"].idxmax()]
+    for cut in (0.0, 0.03, 0.05, 0.08):
+        b = best[best["edge"] >= cut]
+        out.append(f"| {cut:.0%} | {len(b):,} | " + (f"{b['won'].mean():.1%} | {b['p_bet'].mean():.1%} | {b['profit'].mean():+.1f} |"
+                                                 if len(b) else "— | — | — |"))
+    out += ["", "A few hundred bets cannot separate skill from luck; treat this as informative only after "
+                "several thousand."]
+    return out
 
 
 # ---------------------------------------------------------------- tuning
@@ -397,6 +516,9 @@ GRID = {
     "use_k": [0.0, 0.5, 1.0, 1.5, 2.0],
     "min_out": [0.0, 0.3, 0.45, 0.6],
     "vac_mode": ["flat", "prop"],
+    "rate_k": [0.0, 0.5, 1.0, 2.0],
+    "disp_k": [0, 20, 40, 80],
+    "mix_s": [0.0, 0.6, 0.7, 0.8],
 }
 
 
@@ -435,7 +557,9 @@ def fmt_params(p: dict) -> str:
             f"x{p['b2b_min']} · opponent back-to-back x{p['opp_b2b']} · home edge {p['home_adv']}"
             f" · implied-total weight {p['total_k']} · blowout minutes {p['blow_k']}"
             f" · vacated-minutes weight {p['vac_k']} ({p['vac_mode']}) · vacated-shots weight {p['use_k']}"
-            f" · early-exit filter {p['min_out']}")
+            f" · early-exit filter {p['min_out']} · thin-history rate prior x{p['rate_k']}"
+            f" · spread prior {p['disp_k']} games · minutes scenarios "
+            + (f"on (within-scenario spread x{p['mix_s']})" if p["mix_s"] else "off"))
 
 
 def stat_table(df: pd.DataFrame) -> str:
@@ -459,6 +583,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tune", action="store_true", help="search for better settings (takes several minutes)")
     ap.add_argument("--knobs", help="comma-separated settings to tune (default: all), e.g. total_k,blow_k")
+    ap.add_argument("--fit", action="store_true",
+                    help="print the fitted constants and recalibration for model.py, then stop")
     args = ap.parse_args()
     t0 = time.time()
     log = lambda msg: print(f"[{time.time() - t0:5.0f}s] {msg}", flush=True)
@@ -471,8 +597,15 @@ def main():
     log("Point-in-time team defense built")
 
     log("Replaying current settings…")
-    cur_test = replay(P, defense, tdates, CURRENT, TEST_SEASONS, ctx)
     cur_tune = replay(P, defense, tdates, CURRENT, [TUNE_SEASON], ctx)
+    if args.fit:
+        print("\n# Paste into model.py. Paste the constants first and run --fit again before taking CALIBRATION,\n"
+              "# because the recalibration depends on them.")
+        print("\n".join(fitted_constants(P, cur_tune)))
+        print("CALIBRATION = " + repr(fit_calibration(cur_tune)))
+        print(f"\n# Tuning-season log score with the constants now in model.py: {objective(cur_tune):.4f}")
+        return
+    cur_test = replay(P, defense, tdates, CURRENT, TEST_SEASONS, ctx)
     log(f"{cur_test['player_id'].nunique():,} players, {len(cur_test) // len(M.STATS):,} player-games in test seasons")
 
     log("Ablations…")
@@ -482,7 +615,10 @@ def main():
                   {**CURRENT, "use_return": not CURRENT["use_return"]}),
                  ("Spread scale 1.0 (unwidened)" if CURRENT["disp_scale"] != 1.0 else "Spread scale 1.3",
                   {**CURRENT, "disp_scale": 1.0 if CURRENT["disp_scale"] != 1.0 else 1.3}),
-                 ("This season only (no prior seasons)", {**CURRENT, "season_decay": 1e-9})]
+                 ("This season only (no prior seasons)", {**CURRENT, "season_decay": 1e-9}),
+                 ("No thin-history rate prior", {**CURRENT, "rate_k": 0.0}),
+                 ("No spread prior (each player's own spread)", {**CURRENT, "disp_k": 0}),
+                 ("No minutes scenarios", {**CURRENT, "mix_s": 0.0})]
     abl_rows = [(name, objective(cur_tune if p is CURRENT else replay(P, defense, tdates, p, [TUNE_SEASON], ctx)))
                 for name, p in ablations]
 
@@ -525,6 +661,7 @@ def main():
                              "(all stats, P(over) at the stand-in line)")
     r += cal_table(cur_test, "Calibration on the test seasons, current settings, with the app's recalibration "
                              "(model.CALIBRATION)", M.CALIBRATION)
+    r += real_lines_section(real_line_rows(cur_test))
     if tuned:
         r += ["", "## Tuning", "", f"Searched on {TUNE_SEASON}, one setting at a time.", "",
               "| Step | Log score |", "|---|---:|"]

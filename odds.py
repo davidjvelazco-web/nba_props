@@ -155,6 +155,39 @@ def get_lines(keys: dict, team_nickname: str, game_date: date, stat: str, player
     return {"rows": [], "provider": None, "left": None, "unit": "", "notes": notes, "no_game": False}
 
 
+STAT_BY_MARKET = {market: stat for stat, market in MARKETS.items()}
+
+
+def parse_all_props(payload: dict) -> list[dict]:
+    """Every player's main over/under line in every prop market of one game: one row per
+    (book, stat, player). Skips alternate, milestone ("20+ points") and period markets."""
+    rows = []
+    for bk in payload.get("bookmakers", []):
+        props = {}
+        for m in bk.get("markets", []):
+            stat = STAT_BY_MARKET.get(m.get("key"))
+            if stat is None or m.get("line_type", "main") != "main" or m.get("period"):
+                continue
+            for o in m.get("outcomes", []):
+                side = str(o.get("name")).lower()
+                if side not in ("over", "under") or o.get("point") is None or not o.get("description"):
+                    continue
+                pid = str(o.get("player_id") or "")   # PropLine: "nba:<NBA.com player id>"
+                pid = int(pid[4:]) if pid.startswith("nba:") and pid[4:].isdigit() else None
+                d = props.setdefault((stat, norm_name(o["description"])),
+                                     {"name": o["description"], "pid": pid, "points": {}})
+                d["pid"] = d["pid"] or pid
+                d["points"].setdefault(float(o["point"]), {})[side] = int(o["price"])
+        for (stat, _), d in props.items():
+            # Main line: the point priced on both sides, closest to even money.
+            both = [(pt, p) for pt, p in d["points"].items() if "over" in p and "under" in p]
+            if both:
+                pt, p = min(both, key=lambda x: abs(x[1]["over"] - x[1]["under"]))
+                rows.append({"book": bk["key"], "stat": stat, "player_name": d["name"], "player_id": d["pid"],
+                             "line": pt, "over": p["over"], "under": p["under"]})
+    return rows
+
+
 # ---------------------------------------------------------------- links into a sportsbook
 
 def fill_link(url, state: str | None = None) -> str | None:

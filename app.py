@@ -372,7 +372,7 @@ def prop_page():
     cf = corr["factor"] if use_corr else 1.0
     proj["mean"] *= cf
     proj["var"] *= cf
-    pr = M.calibrate(M.prob_over_under(proj["mean"], proj["var"], line), stat)
+    pr = M.calibrate(M.prob_over_under(proj["mean"], proj["var"], line, proj["scenarios"]), stat)
 
     # ------------------------------------------------------------ headline
     deck = (f"<b>{ui.esc(STAT_NAMES[stat])}</b> · {ui.esc(team['abbreviation'])} vs {ui.esc(opp['abbreviation'])} · "
@@ -420,7 +420,7 @@ def prop_page():
         state = st.session_state.user.get("state")
         rows = []
         for r in book_rows:
-            bp = M.calibrate(M.prob_over_under(proj["mean"], proj["var"], r["line"]), stat)
+            bp = M.calibrate(M.prob_over_under(proj["mean"], proj["var"], r["line"], proj["scenarios"]), stat)
             sides = [("Over", bp["over"], r["over"]), ("Under", bp["under"], r["under"])]
             side_b, p_b, odds_b = max(sides, key=lambda s: s[1] - M.implied(s[2]))
             edge_b = p_b - M.implied(odds_b)
@@ -485,8 +485,9 @@ def prop_page():
         st.caption(f"Minutes: recency-weighted {proj['hist_min']:.1f} {proj['vac_add']:+.1f} from vacated minutes"
                    f" × return {ret_factor:.2f}. "
                    f"Learned correction ×{cf:.3f} from {corr['n']} settled {stat} props. "
-                   f"Spread: dispersion {proj['dispersion']:.2f} "
-                   f"({'negative binomial' if proj['dispersion'] > 1 else 'Poisson'}). "
+                   f"Spread: dispersion {proj['dispersion']:.2f}, averaged over ten minutes scenarios "
+                   f"from {proj['proj_min'] * proj['scenarios'][0]:.0f} to "
+                   f"{proj['proj_min'] * proj['scenarios'][-1]:.0f} minutes. "
                    "Factors above 1 favor the over.")
         if ret["missed"] >= M.RETURN_MIN_MISSED and ret["games_back"] < len(M.RETURN_MIN_FACTORS):
             st.html(ui.flag_note("warn", "Returning", f"Back from a {ret['missed']}-game absence; this is game "
