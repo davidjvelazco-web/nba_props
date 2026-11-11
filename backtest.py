@@ -67,17 +67,43 @@ BLOWOUT_FREE_MARGIN = 5      # expected margins up to 5 points don't change minu
 
 # ---------------------------------------------------------------- data
 
+GAME_DONE_HOURS = 3      # a game is treated as finished this long after tip-off
+
+
+def _last_finished_logged_date():
+    """US date of the latest logged prop-line game that has finished, or None. The current-season
+    cache must reach this date or the real-lines section silently skips those games."""
+    import sqlite3
+    from db import DB_PATH
+    try:
+        with sqlite3.connect(DB_PATH) as c:
+            tips = pd.read_sql("SELECT DISTINCT commence_time FROM prop_lines", c)["commence_time"]
+    except Exception:   # no table yet
+        return None
+    tips = pd.to_datetime(tips, utc=True)
+    done = tips[tips + pd.Timedelta(hours=GAME_DONE_HOURS) < pd.Timestamp.now(tz="UTC")]
+    if done.empty:
+        return None
+    # Same rule as real_line_rows: shift UTC tip-off back 6h so late games land on their US date.
+    return (done.max() - pd.Timedelta(hours=6)).tz_localize(None).normalize()
+
+
 def load_logs():
     CACHE.mkdir(exist_ok=True)
     frames = {"P": [], "T": []}
+    last_logged = _last_finished_logged_date()
     for si, season in enumerate(SEASONS):
         for kind in ("P", "T"):
             path = CACHE / f"{kind}_{season}.csv"
-            # Past seasons never change; the current one is refetched if older than 12 hours.
-            fresh = path.exists() and (season != SEASONS[-1] or time.time() - path.stat().st_mtime < 12 * 3600)
-            if fresh:
+            current = season == SEASONS[-1]
+            # Past seasons never change. The current one is refetched if older than 12 hours, or if it
+            # doesn't yet reach the latest finished game with logged prop lines.
+            df = None
+            if path.exists() and (not current or time.time() - path.stat().st_mtime < 12 * 3600):
                 df = pd.read_csv(path, dtype={"GAME_ID": str})
-            else:
+                if current and last_logged is not None and pd.to_datetime(df["GAME_DATE"]).max() < last_logged:
+                    df = None
+            if df is None:
                 df = M._call(leaguegamelog.LeagueGameLog, season=season, player_or_team_abbreviation=kind)
                 df.to_csv(path, index=False)
             df["SEASON_IDX"] = si
@@ -462,7 +488,7 @@ def real_lines_section(m: pd.DataFrame) -> list:
     if m.empty:
         return head + ["No logged prop lines have been played yet. `prop_lines_log.py` logs them each night; "
                        "this section fills in as those games finish."]
-    implied = lambda o: np.where(o < 0, -o / (-o + 100.0), 100.0 / (o + 100.0))
+    implied = lambda o: np.where(o < 0, -o, 100.0) / (np.abs(o) + 100.0)   # one denominator: never zero
     y = (m["actual"] > m["line"]).to_numpy(float)
     p = recalibrated(m, M.CALIBRATION)
     io, iu = implied(m["over_odds"].to_numpy(float)), implied(m["under_odds"].to_numpy(float))
@@ -494,6 +520,43 @@ def real_lines_section(m: pd.DataFrame) -> list:
                                                  if len(b) else "— | — | — |"))
     out += ["", "A few hundred bets cannot separate skill from luck; treat this as informative only after "
                 "several thousand."]
+    out += _blend_lines(p, book, y, m) + _breakdown_lines(m, p, book, y)
+    return out
+
+
+BLEND_WEIGHTS = (0.0, 0.25, 0.5, 0.75, 1.0)
+
+
+def _blend_lines(p, book, y, m) -> list:
+    """Brier of logit(p') = w * logit(model) + (1 - w) * logit(book) for a few fixed weights, overall and on
+    each half of the nights. Fixed weights rather than a fitted one, so a small sample can't overfit; once the
+    best weight holds steady across both halves and enough nights, put it in the app (see ROADMAP.md)."""
+    lm = logit(np.clip(p, 1e-4, 1 - 1e-4))
+    lb = logit(np.clip(book, 1e-4, 1 - 1e-4))
+    nights = np.sort(m["date"].unique())
+    first = m["date"].isin(nights[: (len(nights) + 1) // 2]).to_numpy()
+    out = ["", "### Blending the model with the book's price", "",
+           "P(over) = blend of model and book on the log-odds scale; weight 1 is the model alone, 0 the book alone. "
+           "The halves split the nights in date order; a weight that wins in both halves is more trustworthy.", "",
+           "| Model weight | Brier, all nights | First half | Second half |", "|---|---:|---:|---:|"]
+    halves = (np.ones(len(y), bool), first, ~first)
+    for w in BLEND_WEIGHTS:
+        q = expit(w * lm + (1 - w) * lb)
+        cells = [f"{np.mean((q[h] - y[h]) ** 2):.4f}" if h.any() else "—" for h in halves]
+        out.append(f"| {w:.2f} | " + " | ".join(cells) + " |")
+    return out
+
+
+def _breakdown_lines(m, p, book, y) -> list:
+    """Model vs book Brier by stat and by book: where any edge is concentrated."""
+    d = m.assign(_p=p, _b=book, _y=y)
+    out = []
+    for key, title in (("stat", "Stat"), ("book", "Book")):
+        out += ["", f"### By {title.lower()}", "",
+                f"| {title} | Lines | Brier model | Brier book | Model better by |", "|---|---:|---:|---:|---:|"]
+        for k, g in sorted(d.groupby(key), key=lambda kv: -len(kv[1])):
+            bm, bb = np.mean((g["_p"] - g["_y"]) ** 2), np.mean((g["_b"] - g["_y"]) ** 2)
+            out.append(f"| {k} | {len(g):,} | {bm:.4f} | {bb:.4f} | {bb - bm:+.4f} |")
     return out
 
 
