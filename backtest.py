@@ -547,16 +547,67 @@ def _blend_lines(p, book, y, m) -> list:
     return out
 
 
+MINUTES_BINS = [0, 20, 28, 34, 60]           # projected minutes: bench, rotation, starter, heavy starter
+PRICE_BINS = [-10000, -130, 100, 10000]      # price of the side bet: favorite, near even, plus money
+EDGE_BINS = [0.0, 0.03, 0.05, 0.08, 1.0]
+
+
+def _brier_table(d: pd.DataFrame, key: str, title: str, order=None) -> list:
+    """Model vs book Brier on every line, grouped by d[key]."""
+    out = ["", f"### By {title.lower()}", "",
+           f"| {title} | Lines | Brier model | Brier book | Model better by |", "|---|---:|---:|---:|---:|"]
+    groups = dict(list(d.groupby(key, observed=True)))
+    for k in (order if order is not None else sorted(groups, key=lambda k: -len(groups[k]))):
+        if k not in groups:
+            continue
+        g = groups[k]
+        bm, bb = np.mean((g["_p"] - g["_y"]) ** 2), np.mean((g["_b"] - g["_y"]) ** 2)
+        out.append(f"| {k} | {len(g):,} | {bm:.4f} | {bb:.4f} | {bb - bm:+.4f} |")
+    return out
+
+
+def _bet_table(bets: pd.DataFrame, key: str, title: str, order) -> list:
+    """The model's bets (one per player prop, positive edge only), grouped by bets[key]."""
+    out = ["", f"### Bets by {title.lower()}", "",
+           f"| {title} | Bets | Won | Model expected | Profit per $100 bet |", "|---|---:|---:|---:|---:|"]
+    groups = dict(list(bets.groupby(key, observed=True)))
+    for k in order:
+        g = groups.get(k)
+        if g is not None and len(g):
+            out.append(f"| {k} | {len(g):,} | {g['won'].mean():.1%} | {g['p_bet'].mean():.1%} | {g['profit'].mean():+.1f} |")
+    return out
+
+
 def _breakdown_lines(m, p, book, y) -> list:
-    """Model vs book Brier by stat and by book: where any edge is concentrated."""
+    """Where any edge is concentrated. Brier on every line by stat, book, line size and projected minutes;
+    the model's actual bets by side, price and edge size."""
     d = m.assign(_p=p, _b=book, _y=y)
-    out = []
-    for key, title in (("stat", "Stat"), ("book", "Book")):
-        out += ["", f"### By {title.lower()}", "",
-                f"| {title} | Lines | Brier model | Brier book | Model better by |", "|---|---:|---:|---:|---:|"]
-        for k, g in sorted(d.groupby(key), key=lambda kv: -len(kv[1])):
-            bm, bb = np.mean((g["_p"] - g["_y"]) ** 2), np.mean((g["_b"] - g["_y"]) ** 2)
-            out.append(f"| {k} | {len(g):,} | {bm:.4f} | {bb:.4f} | {bb - bm:+.4f} |")
+    # Line size within each stat (a 0.5 steals line and a 25.5 points line aren't comparable): thirds by rank.
+    d["line_size"] = d.groupby("stat")["line"].rank(pct=True, method="average").map(
+        lambda r: "Low third" if r <= 1 / 3 else "Middle third" if r <= 2 / 3 else "High third")
+    d["minutes"] = pd.cut(d["proj_min"], MINUTES_BINS, right=False,
+                          labels=["Under 20", "20-28", "28-34", "34 and up"]).astype(str)
+    out = _brier_table(d, "stat", "Stat") + _brier_table(d, "book", "Book")
+    out += _brier_table(d, "line_size", "Line size (within its stat)", ["Low third", "Middle third", "High third"])
+    out += _brier_table(d, "minutes", "Projected minutes", ["Under 20", "20-28", "28-34", "34 and up"])
+
+    best = d.loc[d.groupby(["player_id", "date", "stat"])["edge"].idxmax()]
+    bets = best[best["edge"] >= 0].copy()   # same rule as the "Model edge at least 0%" row
+    if bets.empty:
+        return out
+    odds = np.where(bets["bet_over"], bets["over_odds"], bets["under_odds"]).astype(float)
+    bets["side"] = np.where(bets["bet_over"], "Over", "Under")
+    bets["price"] = pd.cut(odds, PRICE_BINS, right=False,
+                           labels=["Favorite (-130 or shorter)", "Near even (-129 to -101)", "Plus money (+100 or longer)"]
+                           ).astype(str)
+    bets["edge_bin"] = pd.cut(bets["edge"], EDGE_BINS, right=False,
+                              labels=["0-3%", "3-5%", "5-8%", "8% and up"]).astype(str)
+    out += _bet_table(bets, "side", "Side", ["Over", "Under"])
+    out += _bet_table(bets, "price", "Price", ["Favorite (-130 or shorter)", "Near even (-129 to -101)",
+                                               "Plus money (+100 or longer)"])
+    out += _bet_table(bets, "edge_bin", "Edge size", ["0-3%", "3-5%", "5-8%", "8% and up"])
+    out += ["", "In the bet tables, a widening gap between \"Won\" and \"Model expected\" as the edge grows means "
+                "the model is overconfident on the props it picks; blending with the book's price should shrink it."]
     return out
 
 

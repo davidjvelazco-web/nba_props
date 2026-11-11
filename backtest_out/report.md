@@ -1,6 +1,6 @@
 # Backtest report
 
-Generated 2026-11-11 01:26. Tuning season: 2024-25. Test seasons (never used for tuning): 2025-26, 2026-27 (2026-27 is the season so far).
+Generated 2026-11-11 01:35. Tuning season: 2024-25. Test seasons (never used for tuning): 2025-26, 2026-27 (2026-27 is the season so far).
 
 **How to read it.**
 - **MAE:** average miss in stat units. Lower is better.
@@ -126,3 +126,46 @@ P(over) = blend of model and book on the log-odds scale; weight 1 is the model a
 | bovada | 516 | 0.2465 | 0.2482 | +0.0016 |
 | betrivers | 330 | 0.2434 | 0.2442 | +0.0009 |
 | betmgm | 218 | 0.2459 | 0.2447 | -0.0011 |
+
+### By line size (within its stat)
+
+| Line size (within its stat) | Lines | Brier model | Brier book | Model better by |
+|---|---:|---:|---:|---:|
+| Low third | 891 | 0.2520 | 0.2525 | +0.0004 |
+| Middle third | 978 | 0.2406 | 0.2430 | +0.0025 |
+| High third | 913 | 0.2432 | 0.2448 | +0.0015 |
+
+### By projected minutes
+
+| Projected minutes | Lines | Brier model | Brier book | Model better by |
+|---|---:|---:|---:|---:|
+| Under 20 | 265 | 0.2700 | 0.2502 | -0.0199 |
+| 20-28 | 996 | 0.2316 | 0.2443 | +0.0127 |
+| 28-34 | 1,076 | 0.2394 | 0.2471 | +0.0077 |
+| 34 and up | 445 | 0.2742 | 0.2484 | -0.0258 |
+
+### Bets by side
+
+| Side | Bets | Won | Model expected | Profit per $100 bet |
+|---|---:|---:|---:|---:|
+| Over | 218 | 39.0% | 56.4% | -22.9 |
+| Under | 274 | 69.0% | 60.2% | +28.3 |
+
+### Bets by price
+
+| Price | Bets | Won | Model expected | Profit per $100 bet |
+|---|---:|---:|---:|---:|
+| Favorite (-130 or shorter) | 74 | 66.2% | 66.9% | +7.8 |
+| Near even (-129 to -101) | 280 | 55.7% | 59.1% | +4.3 |
+| Plus money (+100 or longer) | 138 | 50.0% | 52.9% | +7.3 |
+
+### Bets by edge size
+
+| Edge size | Bets | Won | Model expected | Profit per $100 bet |
+|---|---:|---:|---:|---:|
+| 0-3% | 154 | 54.5% | 54.0% | +2.8 |
+| 3-5% | 85 | 54.1% | 56.9% | +2.4 |
+| 5-8% | 114 | 54.4% | 60.2% | +1.9 |
+| 8% and up | 139 | 59.0% | 63.2% | +13.8 |
+
+In the bet tables, a widening gap between "Won" and "Model expected" as the edge grows means the model is overconfident on the props it picks; blending with the book's price should shrink it.
