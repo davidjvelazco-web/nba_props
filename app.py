@@ -187,7 +187,7 @@ def already_saved(text: str):
 
 def fetch_lines(want: tuple, keys: dict, *prop):
     """Button handler: pull book lines for one prop if the account still has lookups left."""
-    if auth.use_allowance(f"lines:{owner()}", LINE_LOOKUPS):
+    if st.session_state.user.get("unlimited_lines") or auth.use_allowance(f"lines:{owner()}", LINE_LOOKUPS):
         st.session_state.lines = {"for": want, "res": book_lines(keys, *prop)}
         st.session_state.pop("lines_refused", None)
     else:
@@ -368,7 +368,7 @@ def prop_page():
     ret_factor = ret["factor"] if use_return else 1.0
     proj = M.project(logs, stat, tdef, opp["id"], def_factors, ret_factor, tm_rates, vacancy=vac)
     projection_raw = proj["mean"]
-    corr = db.correction(stat)
+    corr = db.correction(stat, auth.trusted_owners())
     cf = corr["factor"] if use_corr else 1.0
     proj["mean"] *= cf
     proj["var"] *= cf
@@ -440,7 +440,7 @@ def prop_page():
 
     # ------------------------------------------------------------ save
     # A prop can't be saved once its outcome is known: it would count as a correct call in the record
-    # and feed the learned correction everyone shares.
+    # and, for a trusted account, feed the learned correction everyone shares.
     save, side = False, "Over"
     if game_date < date.today() or (lg and lg["gameStatus"] == 3):
         st.caption("This game is over, so the prop can't be saved. Props can be saved until the final buzzer; "
@@ -484,7 +484,7 @@ def prop_page():
                                     for c in num}, right=num))
         st.caption(f"Minutes: recency-weighted {proj['hist_min']:.1f} {proj['vac_add']:+.1f} from vacated minutes"
                    f" × return {ret_factor:.2f}. "
-                   f"Learned correction ×{cf:.3f} from {corr['n']} settled {stat} props. "
+                   f"Learned correction ×{cf:.3f} from {corr['n']} settled {stat} props saved by trusted accounts. "
                    f"Spread: dispersion {proj['dispersion']:.2f}, averaged over ten minutes scenarios "
                    f"from {proj['proj_min'] * proj['scenarios'][0]:.0f} to "
                    f"{proj['proj_min'] * proj['scenarios'][-1]:.0f} minutes. "

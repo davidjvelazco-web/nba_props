@@ -35,10 +35,8 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
    - [x] Set your commit name and email. GitHub's no-reply address keeps your real email private.
    - [x] Make the first commit.
    - [x] Push to a **private** GitHub repo.
-3. **Add a second nightly logging run at 6:45 PM** (needs an admin PowerShell; Task Scheduler refused
-   it without one). Catches late injury news and lines closer to closing; the backtest already uses the
-   last line logged before tip-off. Run in an **admin** PowerShell:
-   `$t = Get-ScheduledTask "NBA Props line log"; Set-ScheduledTask "NBA Props line log" -Trigger @($t.Triggers[0], (New-ScheduledTaskTrigger -Daily -At 6:45PM))`
+3. [x] **Second nightly logging run at 6:45 PM.** The task now runs at 5:30 and 6:45 PM, catching late
+   injury news and lines closer to closing; the backtest uses the last line logged before tip-off.
 4. **Model accuracy, once enough data is logged** (in order; check `backtest_out/report.md` first):
    - [ ] **~2-3 weeks (several thousand bets): read the real-lines verdict.** Does the model beat the
          book's Brier overall, and on which stats and books ("By stat" / "By book" tables)? Is the gap
@@ -80,8 +78,9 @@ Product background is in `PRODUCT.md`; the design system is in `DESIGN.md`.
 
 ## Open decisions
 
-- **Learned correction:** should it use everyone's graded props (current) or each person's own?
-  Shared gives more data; per-person can't be skewed by others. This ties into the backdated-saves fix.
+- **Learned correction:** decided 2026-11-11: shared, but fed only by trusted accounts' graded props.
+  Every user sees the same correction. Manage with `python auth.py list | trust <email> | untrust <email>`
+  (use the miniconda Python from `run.bat`).
 - **Custom domain:** dropped for now. If revisited, the plan was a ~$10/yr domain on Cloudflare with
   a Cloudflare Tunnel replacing ngrok. That gives a real custom address with no ngrok warning page.
 

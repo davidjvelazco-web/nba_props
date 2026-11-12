@@ -106,11 +106,13 @@ def settle(fetch_logs, stat_cols: dict, today: date) -> int:
     return n
 
 
-def correction(stat: str) -> dict:
-    """Multiplicative fix for the model's pregame projection on this stat, learned from settled
-    props: actual total / projected total, shrunk toward 1 until there is enough history."""
+def correction(stat: str, owners: list[str]) -> dict:
+    """Multiplicative fix for the model's pregame projection on this stat, learned from the settled
+    props of the given owners (the trusted accounts): actual total / projected total, shrunk toward 1
+    until there is enough history."""
     df = all_props()
-    s = df[(df["stat"] == stat) & (df["is_live"] == 0) & df["actual"].notna() & (df["projection_raw"] > 0)]
+    s = df[(df["stat"] == stat) & (df["is_live"] == 0) & df["actual"].notna() & (df["projection_raw"] > 0)
+           & df["owner"].isin(owners)]
     n = len(s)
     if n == 0:
         return {"n": 0, "raw": 1.0, "factor": 1.0}

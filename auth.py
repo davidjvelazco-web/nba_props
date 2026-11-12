@@ -58,8 +58,13 @@ def _db():
         with c:
             for t in TABLES:
                 c.execute(t)
-            if "state" not in {r[1] for r in c.execute("PRAGMA table_info(users)")}:
+            cols = {r[1] for r in c.execute("PRAGMA table_info(users)")}
+            if "state" not in cols:
                 c.execute("ALTER TABLE users ADD COLUMN state TEXT")  # US state, for per-state sportsbook sites
+            if "trusted" not in cols:  # 1 = this account's settled props feed the shared learned correction
+                c.execute("ALTER TABLE users ADD COLUMN trusted INTEGER NOT NULL DEFAULT 0")
+            if "unlimited_lines" not in cols:  # 1 = no cap on book-line lookups (each can cost an odds-API credit)
+                c.execute("ALTER TABLE users ADD COLUMN unlimited_lines INTEGER NOT NULL DEFAULT 0")
             yield c
     finally:
         c.close()
@@ -187,14 +192,38 @@ def session_user(token: str) -> dict | None:
     if not isinstance(token, str) or not token or len(token) > 100:
         return None
     with _db() as c:
-        row = c.execute("SELECT u.id, u.email, u.state, u.created_at FROM sessions s JOIN users u ON u.id = s.user_id "
-                        "WHERE s.token_hash = ? AND s.expires_at > ?", (_token_hash(token), time.time())).fetchone()
-    return {"id": row[0], "email": row[1], "state": row[2], "created_at": row[3]} if row else None
+        row = c.execute("SELECT u.id, u.email, u.state, u.created_at, u.unlimited_lines FROM sessions s "
+                        "JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+                        (_token_hash(token), time.time())).fetchone()
+    return ({"id": row[0], "email": row[1], "state": row[2], "created_at": row[3], "unlimited_lines": bool(row[4])}
+            if row else None)
 
 
 def set_state(user_id: int, state: str | None):
     with _db() as c:
         c.execute("UPDATE users SET state = ? WHERE id = ?", (state if state in STATES else None, user_id))
+
+
+def trusted_owners() -> list[str]:
+    """Owner ids (as stored in props.owner) of the accounts whose props feed the learned correction."""
+    with _db() as c:
+        return [str(r[0]) for r in c.execute("SELECT id FROM users WHERE trusted = 1")]
+
+
+def _set_flag(column: str, email: str, on: bool) -> bool:
+    """Turn an account flag on or off. Returns False if there is no account with that email."""
+    assert column in ("trusted", "unlimited_lines")
+    with _db() as c:
+        return c.execute(f"UPDATE users SET {column} = ? WHERE email = ?",
+                         (int(on), normalize_email(email) or "")).rowcount > 0
+
+
+def set_trusted(email: str, trusted: bool) -> bool:
+    return _set_flag("trusted", email, trusted)
+
+
+def set_unlimited_lines(email: str, unlimited: bool) -> bool:
+    return _set_flag("unlimited_lines", email, unlimited)
 
 
 def end_session(token: str):
@@ -210,3 +239,29 @@ def action_key(token: str, action: str) -> str:
 
 def action_ok(token: str, action: str, key: str) -> bool:
     return hmac.compare_digest(action_key(token, action), key or "")
+
+
+# ---------------------------------------------------------------- command line
+# python auth.py list              accounts and whether each is trusted
+# python auth.py trust <email>     its settled props start feeding the learned correction
+# python auth.py untrust <email>   they stop
+# python auth.py unlimit <email>   no cap on book-line lookups
+# python auth.py limit <email>     the usual cap again
+
+if __name__ == "__main__":
+    import sys
+    cmd, args = (sys.argv[1], sys.argv[2:]) if len(sys.argv) > 1 else ("list", [])
+    actions = {"trust": ("trusted", True), "untrust": ("trusted", False),
+               "unlimit": ("unlimited_lines", True), "limit": ("unlimited_lines", False)}
+    if cmd == "list":
+        with _db() as c:
+            for uid, email, trusted, unl in c.execute("SELECT id, email, trusted, unlimited_lines FROM users ORDER BY id"):
+                print(f"{uid:>4}  {'trusted' if trusted else '-      '}  {'unlimited lines' if unl else '-              '}  {email}")
+    elif cmd in actions and len(args) == 1:
+        column, on = actions[cmd]
+        ok = _set_flag(column, args[0], on)
+        print(f"{args[0]}: {cmd} done" if ok else f"No account with email {args[0]}")
+        sys.exit(0 if ok else 1)
+    else:
+        print("Usage: python auth.py [list | trust <email> | untrust <email> | unlimit <email> | limit <email>]")
+        sys.exit(2)
