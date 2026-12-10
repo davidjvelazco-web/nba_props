@@ -1,7 +1,0 @@
-nba_api
-streamlit
-pandas
-numpy
-scipy
-requests
-altair
